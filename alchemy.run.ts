@@ -2,11 +2,10 @@
 // push to master, and the stage `pr-<number>` on each pull request, a Worker of its own that
 // `alchemy destroy` deletes when the pull request closes.
 //
-// The stack name is the repository. Its state is in the `alchemy-state-store` project of the Convex
-// team. A run needs the team token CONVEX_ACCESS_TOKEN, and CLOUDFLARE_API_TOKEN and
-// CLOUDFLARE_ACCOUNT_ID for the Worker.
+// The stack name is the repository. Its state is in the Cloudflare account's state store
+// (`alchemy-state-store`). A run needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import * as Convex from "@samebase/alchemy-convex";
+import { withRunRecord } from "@samebase/alchemy-kit/run-record";
 import * as Alchemy from "alchemy";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import * as Effect from "effect/Effect";
@@ -15,7 +14,7 @@ export default Alchemy.Stack(
   "nicu-chiciuc/iterseg",
   {
     providers: Cloudflare.providers(),
-    state: Convex.withRunRecord(Convex.state()),
+    state: withRunRecord(Cloudflare.state()),
   },
   Effect.gen(function* () {
     const { stage } = yield* Alchemy.Stack;
