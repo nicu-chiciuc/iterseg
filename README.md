@@ -14,9 +14,9 @@ and no preview.
 
 There is no build. `.assetsignore` allows the HTML, JavaScript, CSS, and theme
 images. The Alchemy stack is `nicu-chiciuc/iterseg`; its stage state is stored in
-the `alchemy-state-store` project of Convex team `nicu`. Deployment needs the
-repository secrets `CONVEX_ACCESS_TOKEN`, `CLOUDFLARE_API_TOKEN`, and
-`CLOUDFLARE_ACCOUNT_ID`. The site itself has no Convex data or runtime secrets.
+the Cloudflare account's state store. Deployment needs the repository secrets
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The site itself has no
+runtime secrets.
 
 For the first migration of an existing Worker, dispatch Alchemy on `master` with
 `adopt=true` and `plan=true`. Review the plan before dispatching with

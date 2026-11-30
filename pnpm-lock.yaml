@@ -14,9 +14,6 @@ importers:
       '@effect/platform-node':
         specifier: 4.1.4
         version: 4.1.4(effect@4.1.4)(redis@6.3.1)
-      '@samebase/alchemy-convex':
-        specifier: 0.44.0
-        version: 0.44.0(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.3.1))(alchemy@2.0.0-beta.87(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.3.1))(effect@4.1.4)(ws@8.22.1))(convex@1.48.0)(effect@4.1.4)
       '@samebase/alchemy-kit':
         specifier: 0.8.0
         version: 0.8.0(alchemy@2.0.0-beta.87(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.3.1))(effect@4.1.4)(ws@8.22.1))(effect@4.1.4)
@@ -164,9 +161,6 @@ packages:
 
   '@cloudflare/workers-types@5.20261117.1':
     resolution: {integrity: sha512-0Qg3kAn8DPRQLaT8ZkqCm6+2/ctc61zdWZqN/1JtlrXV+Db1fNwnjHBLz+/GB/yX+/JgdDAFs+fr8vYyC0w9aw==}
-
-  '@convex-dev/platform@0.1.11':
-    resolution: {integrity: sha512-qdX+tYjNhNpEeLIiUhKDQQwdvUJDB529TrfJ9dAIclzLOW7DW1ozgIcyB2nl/MhlhBOUlHLY3wZ1xkjafrJO+Q==}
 
   '@distilled.cloud/acme@1.0.0-rc.20':
     resolution: {integrity: sha512-+rLrcJaCJJGOWDmF0cIN47fu6Gjt0QbKV4U5rX5KbYZpSe6qhE6h5ZVo8yfQYIlLkqal7r3Lt/eplDMidqK7pw==}
@@ -696,23 +690,6 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@samebase/alchemy-convex@0.44.0':
-    resolution: {integrity: sha512-jXcStGYGEhf0WTb5ZRjiWAIPT4mdEhTPuXsEAk9LJhYfae7bkncivt119/DTWLKJrHOxlOYKMCak0kUqqcRjhg==}
-    engines: {node: '>=22'}
-    hasBin: true
-    peerDependencies:
-      '@effect/platform-node': ^4.1.4
-      alchemy: 2.0.0-beta.87
-      convex: ^1.48.0
-      effect: ^4.1.4
-
-  '@samebase/alchemy-kit@0.6.0':
-    resolution: {integrity: sha512-gwuUxqUEo4l7/wdNxw3yifG/JUVxe0Aev9qg2ZQIbR7lQ5KZsgBiAwq1gbUg5EWNKa5/SakbZb3r4AZ0hbmefA==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      alchemy: 2.0.0-beta.87
-      effect: ^4.1.4
-
   '@samebase/alchemy-kit@0.8.0':
     resolution: {integrity: sha512-hUMR52c4BaV2vKvZK8F4l5vy7VF8b6SPB6wXmRV9l5D+ftUNzST/UzxSqj8+ENLZTJCrcDYeghKgPm2x6Y8khA==}
     engines: {node: '>=22'}
@@ -846,12 +823,6 @@ packages:
   modern-tar@0.8.6:
     resolution: {integrity: sha512-LYSks0tNVqbtez/9OB0YFP6qLRSqkdAxJWOQpVaR67lNTbj2zNLyYpowkRMia5lXLCZKzxwoxkxH2MbbBR2aEg==}
     engines: {node: '>=18.0.0'}
-
-  openapi-fetch@0.17.0:
-    resolution: {integrity: sha512-PsbZR1wAPcG91eEthKhN+Zn92FMHxv+/faECIwjXdxfTODGSGegYv0sc1Olz+HYPvKOuoXfp+0pA2XVt2cI0Ig==}
-
-  openapi-typescript-helpers@0.1.0:
-    resolution: {integrity: sha512-OKTGPthhivLw/fHz6c3OPtg72vi86qaMlqbJuVJ23qOvQ+53uw1n7HdmkJFibloF7QEjDrDkzJiOJuockM/ljw==}
 
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
@@ -1078,10 +1049,6 @@ snapshots:
     optional: true
 
   '@cloudflare/workers-types@5.20261117.1': {}
-
-  '@convex-dev/platform@0.1.11':
-    dependencies:
-      openapi-fetch: 0.17.0
 
   '@distilled.cloud/acme@1.0.0-rc.20(effect@4.1.4)':
     dependencies:
@@ -1409,20 +1376,6 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@samebase/alchemy-convex@0.44.0(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.3.1))(alchemy@2.0.0-beta.87(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.3.1))(effect@4.1.4)(ws@8.22.1))(convex@1.48.0)(effect@4.1.4)':
-    dependencies:
-      '@convex-dev/platform': 0.1.11
-      '@effect/platform-node': 4.1.4(effect@4.1.4)(redis@6.3.1)
-      '@samebase/alchemy-kit': 0.6.0(alchemy@2.0.0-beta.87(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.3.1))(effect@4.1.4)(ws@8.22.1))(effect@4.1.4)
-      alchemy: 2.0.0-beta.87(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.3.1))(effect@4.1.4)(ws@8.22.1)
-      convex: 1.48.0
-      effect: 4.1.4
-
-  '@samebase/alchemy-kit@0.6.0(alchemy@2.0.0-beta.87(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.3.1))(effect@4.1.4)(ws@8.22.1))(effect@4.1.4)':
-    dependencies:
-      alchemy: 2.0.0-beta.87(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.3.1))(effect@4.1.4)(ws@8.22.1)
-      effect: 4.1.4
-
   '@samebase/alchemy-kit@0.8.0(alchemy@2.0.0-beta.87(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.3.1))(effect@4.1.4)(ws@8.22.1))(effect@4.1.4)':
     dependencies:
       alchemy: 2.0.0-beta.87(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.3.1))(effect@4.1.4)(ws@8.22.1)
@@ -1536,12 +1489,6 @@ snapshots:
   mime@4.1.2: {}
 
   modern-tar@0.8.6: {}
-
-  openapi-fetch@0.17.0:
-    dependencies:
-      openapi-typescript-helpers: 0.1.0
-
-  openapi-typescript-helpers@0.1.0: {}
 
   pathe@2.0.3: {}
 
