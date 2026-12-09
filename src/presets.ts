@@ -28,6 +28,9 @@ const upright = { nodes: nodes([[0, 0.5], [0, -0.5]]), links: links([[0, 1, 1]])
 /** One segment of rule A, from left to right. */
 const across = { nodes: nodes([[-0.5, 0], [0.5, 0]]), links: links([[0, 1, 1]]) };
 
+/** Deep enough that the smallest segment, not the depth, ends most drawings. */
+const DEEP = 20;
+
 const ABOP = "The Algorithmic Beauty of Plants";
 const phi = (1 + Math.sqrt(5)) / 2;
 const golden = Math.pow(1 / phi, 1 / phi);
@@ -37,42 +40,42 @@ export const SECTIONS: Section[] = [
   {
     title: "Koch curves",
     presets: [
-      { name: "Koch snowflake", source: "Koch, 1904", doc: fromLSystem({ heading: 180, angle: 60, axiom: "F--F--F", rules: { F: "F+F--F+F" }, n: 5 }, thin) },
-      { name: "Koch curve", source: "Koch, 1904", doc: fromLSystem({ angle: 60, axiom: "F", rules: { F: "F+F--F+F" }, n: 5 }, thin) },
-      { name: "Anti-snowflake", source: "Koch, 1904", doc: fromLSystem({ angle: 60, axiom: "F++F++F", rules: { F: "F+F--F+F" }, n: 5 }, thin) },
-      { name: "Cesàro curve", source: "Cesàro, 1905; Mandelbrot", doc: fromLSystem({ angle: 85, axiom: "F", rules: { F: "F+F--F+F" }, n: 6 }, thin) },
-      { name: "Cesàro square", source: "Mandelbrot", doc: fromLSystem({ angle: 85, axiom: "F+++F+++F+++F", rules: { F: "F+F--F+F" }, n: 5 }, thin) },
-      { name: "Quadratic snowflake", source: `${ABOP}, fig. 1.7b`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "-F", rules: { F: "F+F-F-F+F" }, n: 4 }, thin) },
-      { name: "Quadratic Koch island", source: `${ABOP}, fig. 1.6`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "F-F+F+FF-F-F+F" }, n: 3 }, thin) },
-      { name: "32-segment island", source: `${ABOP}, fig. 1.7a`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "F+FF-FF-F-F+F+FF-F-F+F+FF+FF-F" }, n: 2 }, thin) },
-      { name: "Minkowski sausage", source: "Mandelbrot", doc: fromLSystem({ angle: 90, axiom: "F", rules: { F: "F+F-F-FF+F+F-F" }, n: 4 }, thin) },
-      { name: "Islands and lakes", source: `${ABOP}, fig. 1.8`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F+F+F+F", rules: { F: "F+f-FF+F+FF+Ff+FF-f+FF-F-FF-Ff-FFF", f: "ffffff" }, n: 2 }, thin) },
-      { name: "Koch sequence a", source: `${ABOP}, fig. 1.9a`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "FF-F-F-F-F-F+F" }, n: 4 }, thin) },
-      { name: "Koch sequence b", source: `${ABOP}, fig. 1.9b`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "FF-F-F-F-FF" }, n: 4 }, thin) },
+      { name: "Koch snowflake", source: "Koch, 1904", doc: fromLSystem({ heading: 180, angle: 60, axiom: "F--F--F", rules: { F: "F+F--F+F" }, n: DEEP }, thin) },
+      { name: "Koch curve", source: "Koch, 1904", doc: fromLSystem({ angle: 60, axiom: "F", rules: { F: "F+F--F+F" }, n: DEEP }, thin) },
+      { name: "Anti-snowflake", source: "Koch, 1904", doc: fromLSystem({ angle: 60, axiom: "F++F++F", rules: { F: "F+F--F+F" }, n: DEEP }, thin) },
+      { name: "Cesàro curve", source: "Cesàro, 1905; Mandelbrot", doc: fromLSystem({ angle: 85, axiom: "F", rules: { F: "F+F--F+F" }, n: DEEP }, thin) },
+      { name: "Cesàro square", source: "Mandelbrot", doc: fromLSystem({ angle: 85, axiom: "F+++F+++F+++F", rules: { F: "F+F--F+F" }, n: DEEP }, thin) },
+      { name: "Quadratic snowflake", source: `${ABOP}, fig. 1.7b`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "-F", rules: { F: "F+F-F-F+F" }, n: DEEP }, thin) },
+      { name: "Quadratic Koch island", source: `${ABOP}, fig. 1.6`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "F-F+F+FF-F-F+F" }, n: DEEP }, thin) },
+      { name: "32-segment island", source: `${ABOP}, fig. 1.7a`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "F+FF-FF-F-F+F+FF-F-F+F+FF+FF-F" }, n: DEEP }, thin) },
+      { name: "Minkowski sausage", source: "Mandelbrot", doc: fromLSystem({ angle: 90, axiom: "F", rules: { F: "F+F-F-FF+F+F-F" }, n: DEEP }, thin) },
+      { name: "Islands and lakes", source: `${ABOP}, fig. 1.8`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F+F+F+F", rules: { F: "F+f-FF+F+FF+Ff+FF-f+FF-F-FF-Ff-FFF", f: "ffffff" }, n: DEEP }, thin) },
+      { name: "Koch sequence a", source: `${ABOP}, fig. 1.9a`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "FF-F-F-F-F-F+F" }, n: DEEP }, thin) },
+      { name: "Koch sequence b", source: `${ABOP}, fig. 1.9b`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "FF-F-F-F-FF" }, n: DEEP }, thin) },
       { name: "Koch sequence c", source: `${ABOP}, fig. 1.9c`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "FF-F+F-F-FF" }, n: 3 }, thin) },
-      { name: "Koch sequence d", source: `${ABOP}, fig. 1.9d`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "FF-F--F-F" }, n: 4 }, thin) },
+      { name: "Koch sequence d", source: `${ABOP}, fig. 1.9d`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "FF-F--F-F" }, n: DEEP }, thin) },
       { name: "Koch sequence e", source: `${ABOP}, fig. 1.9e`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "F-FF--F-F" }, n: 5 }, thin) },
-      { name: "Koch sequence f", source: `${ABOP}, fig. 1.9f`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "F-F+F-F-F" }, n: 4 }, thin) },
-      { name: "Pentadendrite", source: "McWorter", doc: fromLSystem({ angle: 72, axiom: "F", rules: { F: "F+F-F--F+F+F" }, n: 4 }, thin) },
-      { name: "Pentigree", source: "McWorter", doc: fromLSystem({ angle: 36, axiom: "F++F++F++F++F", rules: { F: "+F++F----F--F++F++F-" }, n: 3 }, thin) },
+      { name: "Koch sequence f", source: `${ABOP}, fig. 1.9f`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "F-F-F-F", rules: { F: "F-F+F-F-F" }, n: DEEP }, thin) },
+      { name: "Pentadendrite", source: "McWorter", doc: fromLSystem({ angle: 72, axiom: "F", rules: { F: "F+F-F--F+F+F" }, n: DEEP }, thin) },
+      { name: "Pentigree", source: "McWorter", doc: fromLSystem({ angle: 36, axiom: "F++F++F++F++F", rules: { F: "+F++F----F--F++F++F-" }, n: DEEP }, thin) },
     ],
   },
   {
     title: "Dragons",
     presets: [
-      { name: "Heighway dragon", source: `${ABOP}, fig. 1.10a`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "L", rules: { L: "L+R+", R: "-L-R" }, n: 12 }, thin) },
-      { name: "Twindragon", source: "Davis and Knuth, 1970", doc: fromLSystem({ angle: 90, axiom: "L++L", rules: { L: "L+R+", R: "-L-R" }, n: 12 }, thin) },
-      { name: "Lévy C curve", source: "Lévy, 1938", doc: fromLSystem({ angle: 45, axiom: "F", rules: { F: "+F--F+" }, n: 12 }, thin) },
-      { name: "Lévy tapestry", source: "Lévy, 1938", doc: fromLSystem({ angle: 45, axiom: "F++F++F++F", rules: { F: "+F--F+" }, n: 11 }, thin) },
-      { name: "Terdragon", source: "Davis and Knuth, 1970", doc: fromLSystem({ angle: 120, axiom: "F", rules: { F: "F+F-F" }, n: 8 }, thin) },
-      { name: "Fudgeflake", source: "Davis and Knuth, 1970", doc: fromLSystem({ angle: 120, axiom: "F+F+F", rules: { F: "F+F-F" }, n: 7 }, thin) },
+      { name: "Heighway dragon", source: `${ABOP}, fig. 1.10a`, doc: fromLSystem({ heading: 90, angle: 90, axiom: "L", rules: { L: "L+R+", R: "-L-R" }, n: DEEP }, thin) },
+      { name: "Twindragon", source: "Davis and Knuth, 1970", doc: fromLSystem({ angle: 90, axiom: "L++L", rules: { L: "L+R+", R: "-L-R" }, n: DEEP }, thin) },
+      { name: "Lévy C curve", source: "Lévy, 1938", doc: fromLSystem({ angle: 45, axiom: "F", rules: { F: "+F--F+" }, n: DEEP }, thin) },
+      { name: "Lévy tapestry", source: "Lévy, 1938", doc: fromLSystem({ angle: 45, axiom: "F++F++F++F", rules: { F: "+F--F+" }, n: DEEP }, thin) },
+      { name: "Terdragon", source: "Davis and Knuth, 1970", doc: fromLSystem({ angle: 120, axiom: "F", rules: { F: "F+F-F" }, n: DEEP }, thin) },
+      { name: "Fudgeflake", source: "Davis and Knuth, 1970", doc: fromLSystem({ angle: 120, axiom: "F+F+F", rules: { F: "F+F-F" }, n: DEEP }, thin) },
       {
         name: "Golden dragon",
         source: "Mandelbrot; segments in the ratio (1/φ)^(1/φ)",
         doc: {
           ...base,
           ...thin,
-          depth: 18,
+          depth: DEEP,
           start: across,
           rules: [
             line(),
@@ -99,26 +102,26 @@ export const SECTIONS: Section[] = [
         source: `${ABOP}, fig. 1.11b`,
         doc: fromLSystem({ heading: 90, angle: 90, axiom: "-R", rules: { L: "LL-R-R+L+L-R-RL+R+LLR-L+R+LL+R-LR-R-L+L+RR-", R: "+LL-R-R+L+LR+L-RR-L-R+RLL-R-LR+L+R-R-L+L+RR" }, n: 2 }, thin),
       },
-      { name: "Sierpinski arrowhead", source: `${ABOP}, fig. 1.10b`, doc: fromLSystem({ angle: 60, axiom: "R", rules: { L: "R+L+R", R: "L-R-L" }, n: 6 }, thin) },
-      { name: "Sierpinski triangle", source: "Sierpinski, 1915", doc: fromLSystem({ angle: 120, axiom: "F-G-G", rules: { F: "F-G+F+G-F", G: "GG" }, n: 6 }, thin) },
+      { name: "Sierpinski arrowhead", source: `${ABOP}, fig. 1.10b`, doc: fromLSystem({ angle: 60, axiom: "R", rules: { L: "R+L+R", R: "L-R-L" }, n: DEEP }, thin) },
+      { name: "Sierpinski triangle", source: "Sierpinski, 1915", doc: fromLSystem({ angle: 120, axiom: "F-G-G", rules: { F: "F-G+F+G-F", G: "GG" }, n: DEEP }, thin) },
     ],
   },
   {
     title: "Plants and trees",
     presets: [
-      { name: "Plant a", source: `${ABOP}, fig. 1.24a`, doc: fromLSystem({ angle: 25.7, axiom: "F", heading: 90, rules: { F: "F[+F]F[-F]F" }, n: 5 }, scaled) },
-      { name: "Plant b", source: `${ABOP}, fig. 1.24b`, doc: fromLSystem({ angle: 20, axiom: "F", heading: 90, rules: { F: "F[+F]F[-F][F]" }, n: 5 }, scaled) },
+      { name: "Plant a", source: `${ABOP}, fig. 1.24a`, doc: fromLSystem({ angle: 25.7, axiom: "F", heading: 90, rules: { F: "F[+F]F[-F]F" }, n: DEEP }, scaled) },
+      { name: "Plant b", source: `${ABOP}, fig. 1.24b`, doc: fromLSystem({ angle: 20, axiom: "F", heading: 90, rules: { F: "F[+F]F[-F][F]" }, n: DEEP }, scaled) },
       { name: "Plant c", source: `${ABOP}, fig. 1.24c`, doc: fromLSystem({ angle: 22.5, axiom: "F", heading: 90, rules: { F: "FF-[-F+F+F]+[+F-F-F]" }, n: 4 }, scaled) },
-      { name: "Plant d", source: `${ABOP}, fig. 1.24d`, doc: fromLSystem({ angle: 20, axiom: "X", heading: 90, rules: { F: "FF", X: "F[+X]F[-X]+X" }, nodes: ["X"], n: 7 }, scaled) },
-      { name: "Plant e", source: `${ABOP}, fig. 1.24e`, doc: fromLSystem({ angle: 25.7, axiom: "X", heading: 90, rules: { F: "FF", X: "F[+X][-X]FX" }, nodes: ["X"], n: 7 }, scaled) },
-      { name: "Plant f", source: `${ABOP}, fig. 1.24f`, doc: fromLSystem({ angle: 22.5, axiom: "X", heading: 90, rules: { F: "FF", X: "F-[[X]+X]+F[+FX]-X" }, nodes: ["X"], n: 5 }, scaled) },
+      { name: "Plant d", source: `${ABOP}, fig. 1.24d`, doc: fromLSystem({ angle: 20, axiom: "X", heading: 90, rules: { F: "FF", X: "F[+X]F[-X]+X" }, nodes: ["X"], n: DEEP }, scaled) },
+      { name: "Plant e", source: `${ABOP}, fig. 1.24e`, doc: fromLSystem({ angle: 25.7, axiom: "X", heading: 90, rules: { F: "FF", X: "F[+X][-X]FX" }, nodes: ["X"], n: DEEP }, scaled) },
+      { name: "Plant f", source: `${ABOP}, fig. 1.24f`, doc: fromLSystem({ angle: 22.5, axiom: "X", heading: 90, rules: { F: "FF", X: "F-[[X]+X]+F[+FX]-X" }, nodes: ["X"], n: DEEP }, scaled) },
       {
         name: "Pythagoras tree",
         source: "Bosman, 1942",
         doc: {
           ...base,
           ...thin,
-          depth: 11,
+          depth: DEEP,
           start: across,
           rules: [
             line(),
@@ -146,7 +149,7 @@ export const SECTIONS: Section[] = [
         doc: {
           ...base,
           ...thin,
-          depth: 9,
+          depth: DEEP,
           start: { nodes: nodes([[0, 0], [-0.5, 0], [0.5, 0]]), links: links([[0, 1, 1], [0, 2, 1]]) },
           rules: [
             line(),
@@ -188,14 +191,14 @@ export const SECTIONS: Section[] = [
       {
         name: "120° tree",
         source: "iterseg book: a geometric tree",
-        doc: { ...base, depth: 12, start: upright, rules: [line(), rule(1, [[1.31, -0.537], [1.31, 0.537]], [[0, 1, 0], [1, 2, 1], [1, 3, 1]])] },
+        doc: { ...base, depth: DEEP, start: upright, rules: [line(), rule(1, [[1.31, -0.537], [1.31, 0.537]], [[0, 1, 0], [1, 2, 1], [1, 3, 1]])] },
       },
       {
         name: "Two trees",
         source: "iterseg book: a tree with two rules",
         doc: {
           ...base,
-          depth: 9,
+          depth: DEEP,
           start: upright,
           rules: [
             line(),
@@ -207,7 +210,7 @@ export const SECTIONS: Section[] = [
       {
         name: "Random tree",
         source: "iterseg book: randomness",
-        doc: { ...base, seed: 4, depth: 10, start: upright, rules: [line(), rule(1, [[1.395, -0.395, 0.18], [1.593, 0.299, 0.18]], [[0, 1, 0], [1, 2, 1], [1, 3, 1]])] },
+        doc: { ...base, seed: 4, depth: DEEP, start: upright, rules: [line(), rule(1, [[1.395, -0.395, 0.18], [1.593, 0.299, 0.18]], [[0, 1, 0], [1, 2, 1], [1, 3, 1]])] },
       },
       {
         // A draws the dragon but is hidden; B has no links, so its squares vanish at every level but the last.
@@ -228,7 +231,7 @@ export const SECTIONS: Section[] = [
       {
         name: "Ray dragon",
         source: "iterseg book: case study, two rays",
-        doc: { ...base, ...thin, depth: 14, start: across, rules: [line(), rule(1, [[0.5, -0.5], [0.5, 0.5]], [[0, 2, 1], [1, 3, 1]])] },
+        doc: { ...base, ...thin, depth: DEEP, start: across, rules: [line(), rule(1, [[0.5, -0.5], [0.5, 0.5]], [[0, 2, 1], [1, 3, 1]])] },
       },
     ],
   },
