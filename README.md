@@ -12,8 +12,10 @@ down to a depth or until segments get shorter than a few pixels.
   shows the format), and the view in `v`.
 - `src/App.tsx`, `src/Panels.tsx` and `src/Editor.tsx` are the interface, in Solid with
   [UI SDK](https://ui-sdk.dev/).
-- `src/presets.ts` holds the examples; most come from
-  [the book](https://github.com/nicu-chiciuc/iterseg-book).
+- `src/presets.ts` holds the examples: known curves written as their published L-systems
+  (Koch, Cesàro, Lévy, Heighway, Peano, Gosper, McWorter, and the figures of *The Algorithmic
+  Beauty of Plants*, chapter 1), which `src/lsystem.ts` turns into rules, and the examples of
+  [the iterseg book](https://github.com/nicu-chiciuc/iterseg-book).
 - `public/2014/` is the 2014 version in CoffeeScript, served as it was at `/2014/`.
 
 ```sh

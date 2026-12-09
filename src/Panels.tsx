@@ -14,7 +14,7 @@ import { Toggle } from "@ui-sdk/solid/toggle";
 import { createEffect, For, Show } from "solid-js";
 import { Icon } from "./icons";
 import { LINE, MAX_DEPTH, ruleName, type Doc, type Focus } from "./model";
-import { PRESETS, type Preset } from "./presets";
+import { SECTIONS, type Preset } from "./presets";
 import { drawThumb } from "./thumbs";
 
 export function Thumb(props: { doc: Doc; focus: Focus }) {
@@ -136,19 +136,23 @@ export function RulesPanel(props: RulesProps) {
           <Icon name="plus" /> Add rule
         </Button>
       </section>
-      <section class="section">
-        <h2 class="section-title">Presets</h2>
-        <div class="presets">
-          <For each={PRESETS}>
-            {(preset) => (
-              <button type="button" class="preset" onClick={() => props.onPreset(preset)}>
-                <Thumb doc={preset.doc} focus="start" />
-                <span>{preset.name}</span>
-              </button>
-            )}
-          </For>
-        </div>
-      </section>
+      <For each={SECTIONS}>
+        {(section) => (
+          <section class="section">
+            <h2 class="section-title">{section.title}</h2>
+            <div class="presets">
+              <For each={section.presets}>
+                {(preset) => (
+                  <button type="button" class="preset" title={preset.source} onClick={() => props.onPreset(preset)}>
+                    <Thumb doc={preset.doc} focus="start" />
+                    <span>{preset.name}</span>
+                  </button>
+                )}
+              </For>
+            </div>
+          </section>
+        )}
+      </For>
     </div>
   );
 }
