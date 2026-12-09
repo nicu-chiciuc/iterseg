@@ -236,6 +236,8 @@ type Batch = { color: string; width: number; coords: number[] };
 /** Draws segments on a 2D canvas, a path per colour and width. */
 export class CanvasPainter {
   private batches = new Map<number, Batch>();
+  /** Segments waiting to be stroked. */
+  pending = 0;
 
   constructor(
     private ctx: Context2D,
@@ -253,6 +255,7 @@ export class CanvasPainter {
       this.batches.set(key, batch);
     }
     batch.coords.push(x1, y1, x2, y2);
+    this.pending++;
   };
 
   clear(width: number, height: number) {
@@ -263,6 +266,7 @@ export class CanvasPainter {
   }
 
   flush() {
+    this.pending = 0;
     const ctx = this.ctx;
     ctx.globalAlpha = this.doc.opacity;
     ctx.lineCap = "round";
