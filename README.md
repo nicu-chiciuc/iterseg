@@ -1,8 +1,22 @@
-Please refer to [this][1] article in order to get more information.
+# iterseg
 
+Draw a shape from segments. Each segment of a rule is drawn again with the rule its link names,
+down to a depth or until segments get shorter than a few pixels.
 
-  [1]: http://nicusor.org.md/iterseg
+- `src/engine.ts` draws a doc: the start shape, then each rule in place of its segments. Random
+  wobble depends only on a segment's place in the tree, so a picture stays the same when the view
+  moves.
+- `src/render.worker.ts` draws in a Web Worker on the visible canvas. While a new drawing runs,
+  the last finished one is shown moved to the new view.
+- `src/share.ts` keeps the whole doc in the link (`?s=`, deflated JSON) and the view in `?v=`.
+- `src/App.tsx`, `src/Panels.tsx` and `src/Editor.tsx` are the interface, in Solid with
+  [UI SDK](https://ui-sdk.dev/).
+- `public/2014/` is the 2014 version in CoffeeScript, served as it was at `/2014/`.
 
+```sh
+pnpm install
+pnpm dev
+```
 
 ## Deployment
 
@@ -12,8 +26,7 @@ this repository deploy `iterseg-pr-<number>` and get a comment with the preview
 URL. Closing the pull request deletes its preview Worker. Forks get no secrets
 and no preview.
 
-There is no build. `.assetsignore` allows the HTML, JavaScript, CSS, and theme
-images. The Alchemy stack is `nicu-chiciuc/iterseg`; its stage state is stored in
+The workflow runs `pnpm run build`, and the Worker serves `dist`. The Alchemy stack is `nicu-chiciuc/iterseg`; its stage state is stored in
 the Cloudflare account's state store. Deployment needs the repository secrets
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The site itself has no
 runtime secrets.

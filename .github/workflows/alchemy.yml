@@ -9,7 +9,7 @@ permissions: { contents: read, pull-requests: write }
 jobs:
   alchemy:
     uses: samebase/samebase/.github/workflows/alchemy-deploy.yml@01d2bd218777c0a049310b61c7f19260a12b616d
-    with: { adopt: "${{ inputs.adopt == true }}", detect-drift: true }
+    with: { adopt: "${{ inputs.adopt == true }}", build: pnpm run build, detect-drift: true }
     secrets:
       ALCHEMY_ENV: |
         CLOUDFLARE_API_TOKEN=${{ secrets.CLOUDFLARE_API_TOKEN }}
