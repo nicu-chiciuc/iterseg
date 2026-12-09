@@ -4,13 +4,27 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@solidjs/web": "2.0.5",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/solid": "0.1.0-beta.24",
+    "solid-js": "2.0.5"
+  },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
     "@effect/platform-node": "4.2.0",
     "@samebase/alchemy-kit": "0.12.0",
+    "@solidjs/vite-plugin": "3.0.1",
     "alchemy": "2.0.0-beta.88",
     "convex": "1.48.0",
-    "effect": "4.2.0"
+    "effect": "4.2.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
   },
   "packageManager": "pnpm@11.1.1"
 }

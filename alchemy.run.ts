@@ -20,12 +20,12 @@ export default Alchemy.Stack(
     const { stage } = yield* Alchemy.Stack;
     // At `prod`, the Worker that Workers Builds deployed before this stack, found by its name. The
     // first deploy takes it over only with --adopt, and a destroy never deletes it. Any other stage
-    // is a Worker with the name of the stage. There is no build: .assetsignore allows the HTML,
-    // JavaScript, CSS, and theme images. Nothing else in this folder is uploaded.
+    // is a Worker with the name of the stage. The workflow runs `pnpm run build` first; the Worker
+    // serves what Vite writes to dist, including the 2014 version at /2014/.
     const site = yield* Cloudflare.Worker("Site", {
       name: stage === "prod" ? "iterseg" : `iterseg-${stage}`,
       assets: {
-        directory: ".",
+        directory: "./dist",
         notFoundHandling: "none",
       },
       compatibility: { date: "2026-08-15" },
