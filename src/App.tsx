@@ -22,7 +22,8 @@ import {
 import { Attribution, RulesPanel, SettingsPanel } from "./Panels";
 import { PRESETS, type Preset } from "./presets";
 import { Renderer, type RenderStatus } from "./renderer";
-import { decodeDoc, decodeView, encodeDoc, encodeView } from "./share";
+import { decodeDoc, decodeView, encodeDoc, encodeView, hasDoc } from "./share";
+import type { Snap } from "./snap";
 
 const PANEL = 272;
 const TOOLBAR = 60;
@@ -47,7 +48,7 @@ export function App() {
   const [rightOpen, setRightOpen] = createSignal(true);
   const [sheetTab, setSheetTab] = createSignal<"rules" | "settings">("rules");
   const [mode, setMode] = createSignal<Mode>("move");
-  const [snap, setSnap] = createSignal(true);
+  const [snap, setSnap] = createSignal<Snap>("grid");
   const [selection, setSelection] = createSignal<Selection>(null);
   const [status, setStatus] = createSignal<RenderStatus>({ busy: false, segments: 0, ms: 0 });
   const [renderer, setRenderer] = createSignal<Renderer | null>(null);
@@ -136,28 +137,25 @@ export function App() {
     const r = new Renderer(canvas, setStatus);
     setRenderer(r);
     const params = new URLSearchParams(window.location.search);
-    const shared = params.get("s");
     const view = params.get("v");
-    const open = (d: Doc) => {
-      setDoc(d);
-      const v = view ? decodeView(view) : null;
-      if (view && !v) setNotice("The view in this link could not be read.");
-      if (v) {
-        const { width, height } = size();
-        setCamera({ x: v.x, y: v.y, scale: Math.min(width, height) / v.span });
-      } else {
-        setCamera(fitTo("start", d));
-      }
-      setReady(true);
-    };
-    if (shared) {
-      decodeDoc(shared).then(open, (error: unknown) => {
+    let opened = PRESETS[0].doc;
+    if (hasDoc(params)) {
+      try {
+        opened = decodeDoc(params);
+      } catch (error) {
         setNotice(`This link could not be opened. ${error instanceof Error ? error.message : ""}`);
-        open(PRESETS[0].doc);
-      });
-    } else {
-      open(PRESETS[0].doc);
+      }
     }
+    setDoc(opened);
+    const v = view ? decodeView(view) : null;
+    if (view && !v) setNotice("The view in this link could not be read.");
+    if (v) {
+      const { width, height } = size();
+      setCamera({ x: v.x, y: v.y, scale: Math.min(width, height) / v.span });
+    } else {
+      setCamera(fitTo("start", opened));
+    }
+    setReady(true);
 
     const onResize = () => setSize({ width: window.innerWidth, height: window.innerHeight });
     const media = window.matchMedia(NARROW);
@@ -190,26 +188,25 @@ export function App() {
   );
 
   // Keep the link in the address bar.
-  const shareUrl = async (d: Doc) => {
+  const shareUrl = (d: Doc) => {
     const start = focus() === "start" ? camera() : cameras.get("start");
     const { width, height } = size();
-    const params = new URLSearchParams({ s: await encodeDoc(d) });
-    if (start) params.set("v", encodeView({ x: start.x, y: start.y, span: Math.min(width, height) / start.scale }));
-    return `${window.location.pathname}?${params}`;
+    const view = start ? `&v=${encodeView({ x: start.x, y: start.y, span: Math.min(width, height) / start.scale })}` : "";
+    return `${window.location.pathname}?${encodeDoc(d)}${view}`;
   };
   createEffect(
     () => ({ ready: ready(), doc: doc(), dragging: dragging(), camera: camera() }),
     ({ ready, doc, dragging }) => {
       if (!ready || dragging) return;
       const id = setTimeout(() => {
-        shareUrl(doc).then((url) => window.history.replaceState(null, "", url));
+        window.history.replaceState(null, "", shareUrl(doc));
       }, 400);
       return () => clearTimeout(id);
     },
   );
 
   const copyLink = async () => {
-    const url = new URL(await shareUrl(doc()), window.location.href).href;
+    const url = new URL(shareUrl(doc()), window.location.href).href;
     window.history.replaceState(null, "", url);
     await navigator.clipboard.writeText(url);
     setCopied(true);
@@ -377,9 +374,18 @@ export function App() {
               <Icon name="arrow" />
             </SegmentedControlItem>
           </SegmentedControl>
-          <Toggle class="icon-button" aria-label="Snap to grid" title="Snap to grid" pressed={snap()} onPressedChange={setSnap}>
-            <Icon name="magnet" />
-          </Toggle>
+          <SegmentedControl aria-label="Snap" value={snap()} onValueChange={(v) => v && setSnap(v === "polar" ? "polar" : v === "off" ? "off" : "grid")}>
+            <SegmentedControlIndicator />
+            <SegmentedControlItem value="grid" aria-label="Square grid" title="Square grid">
+              <Icon name="grid" />
+            </SegmentedControlItem>
+            <SegmentedControlItem value="polar" aria-label="Polar grid" title="Polar grid">
+              <Icon name="polar" />
+            </SegmentedControlItem>
+            <SegmentedControlItem value="off" aria-label="No grid" title="No grid">
+              <Icon name="free" />
+            </SegmentedControlItem>
+          </SegmentedControl>
           {tool("undo", "Undo", undo, () => past().length === 0)}
           {tool("redo", "Redo", redo, () => future().length === 0)}
           {tool("fit", "Fit", () => setCamera(fitTo(focus())))}

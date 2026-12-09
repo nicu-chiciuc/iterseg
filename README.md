@@ -8,9 +8,12 @@ down to a depth or until segments get shorter than a few pixels.
   moves.
 - `src/render.worker.ts` draws in a Web Worker on the visible canvas. While a new drawing runs,
   the last finished one is shown moved to the new view.
-- `src/share.ts` keeps the whole doc in the link (`?s=`, deflated JSON) and the view in `?v=`.
+- `src/share.ts` keeps the whole doc in the link as readable query parameters (its top comment
+  shows the format), and the view in `v`.
 - `src/App.tsx`, `src/Panels.tsx` and `src/Editor.tsx` are the interface, in Solid with
   [UI SDK](https://ui-sdk.dev/).
+- `src/presets.ts` holds the examples; most come from
+  [the book](https://github.com/nicu-chiciuc/iterseg-book).
 - `public/2014/` is the 2014 version in CoffeeScript, served as it was at `/2014/`.
 
 ```sh

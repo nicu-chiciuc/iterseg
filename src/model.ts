@@ -29,9 +29,10 @@ export type Camera = { x: number; y: number; scale: number };
 export const LINE = 0;
 export const ANCHORS = 2;
 
-export const BACKGROUNDS = { dark: "#0d0d0f", light: "#f7f7f5" } as const;
+export const BACKGROUNDS = { dark: "#0d0d0f", light: "#ffffff" } as const;
 
-export const PALETTE = ["#4cc9f0", "#f72585", "#b5e48c", "#ffd166", "#9b5de5", "#ff8c42", "#2ec4b6"];
+/** The 2014 version's colours: brown is the plain line, then green, blue, red, and so on. */
+export const PALETTE = ["#a52a2a", "#008000", "#0000ff", "#ff0000", "#d4a800", "#808080", "#ff00ff", "#00a0a0"];
 
 export function ruleName(index: number): string {
   return index === LINE ? "Line" : String.fromCharCode(64 + index);
@@ -46,40 +47,10 @@ export function anchors(): Node[] {
 
 export function newRule(doc: Doc): Rule {
   return {
-    color: PALETTE[(doc.rules.length - 1) % PALETTE.length],
+    color: PALETTE[doc.rules.length % PALETTE.length],
     hidden: false,
     nodes: anchors(),
     links: [{ from: 0, to: 1, rule: LINE, mirror: false }],
-  };
-}
-
-export function blankDoc(): Doc {
-  return {
-    seed: 1,
-    depth: 6,
-    detail: 2,
-    opacity: 0.8,
-    width: "thin",
-    background: "dark",
-    start: {
-      nodes: [
-        { x: -0.5, y: 0, wobble: 0 },
-        { x: 0.5, y: 0, wobble: 0 },
-      ],
-      links: [{ from: 0, to: 1, rule: 1, mirror: false }],
-    },
-    rules: [
-      { color: "#e8e6e3", hidden: false, nodes: anchors(), links: [] },
-      {
-        color: PALETTE[0],
-        hidden: false,
-        nodes: [...anchors(), { x: 0.5, y: -0.3, wobble: 0 }],
-        links: [
-          { from: 0, to: 2, rule: 1, mirror: false },
-          { from: 2, to: 1, rule: 1, mirror: false },
-        ],
-      },
-    ],
   };
 }
 

@@ -134,7 +134,7 @@ export class Expansion {
       }
 
       const target = rules[rule];
-      if (level === 0 || rule === LINE || length < detail || target.links.length === 0) {
+      if (level === 0 || rule === LINE || length < detail) {
         if (!target.hidden) sink(x1 * scale + ox, y1 * scale + oy, x2 * scale + ox, y2 * scale + oy, rule, length);
         continue;
       }
@@ -263,13 +263,20 @@ export class CanvasPainter {
       if (batch.coords.length === 0) continue;
       ctx.strokeStyle = batch.color;
       ctx.lineWidth = batch.width;
-      ctx.beginPath();
       const c = batch.coords;
+      // Wide segments are stroked one by one, as in 2014, so their round ends overlap into darker
+      // joints. Thin ones share a path, which is much faster.
+      const single = batch.width >= 3 * this.pixelRatio;
+      ctx.beginPath();
       for (let i = 0; i < c.length; i += 4) {
         ctx.moveTo(c[i], c[i + 1]);
         ctx.lineTo(c[i + 2], c[i + 3]);
+        if (single) {
+          ctx.stroke();
+          ctx.beginPath();
+        }
       }
-      ctx.stroke();
+      if (!single) ctx.stroke();
       batch.coords.length = 0;
     }
   }

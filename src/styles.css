@@ -12,7 +12,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #0d0d0f;
+  background: #ffffff;
   color: var(--ui-foreground);
   font-family: var(--ui-font-sans);
   font-size: var(--ui-font-size);
@@ -83,12 +83,13 @@ button {
   cursor: grabbing;
 }
 
-.grid line {
+.grid path {
+  fill: none;
   stroke: var(--faint);
   stroke-width: 1;
 }
 
-.grid line.major {
+.grid path.major {
   stroke: var(--faint-major);
 }
 

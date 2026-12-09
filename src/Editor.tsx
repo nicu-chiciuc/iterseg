@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { ANCHORS, shapeOf, withShape, type Camera, type Doc, type Focus, type Shape } from "./model";
+import { gridPaths, snapPoint, type Snap } from "./snap";
 
 export type Mode = "move" | "point" | "link";
 export type Selection = { kind: "node" | "link"; index: number } | null;
@@ -11,7 +12,7 @@ type Props = {
   width: number;
   height: number;
   mode: Mode;
-  snap: boolean;
+  snap: Snap;
   selection: Selection;
   /** The rule a new link gets. */
   linkRule: number;
@@ -23,12 +24,11 @@ type Props = {
   onCommit: (doc: Doc) => void;
 };
 
-const GRID = 1 / 12;
 const NODE_RADIUS = 7;
 const HIT = 18;
 
 type Drag =
-  | { kind: "node"; index: number; pointer: number; moved: boolean }
+  | { kind: "node"; index: number; pointer: number; moved: boolean; center: { x: number; y: number } }
   | { kind: "link"; from: number; pointer: number }
   | { kind: "pan"; pointer: number; x: number; y: number; camera: Camera; moved: boolean }
   | { kind: "pinch" };
@@ -39,7 +39,8 @@ export function Editor(props: Props) {
   let drag: Drag | null = null;
   const pointers = new Map<number, { x: number; y: number }>();
   let pinch: { distance: number; cx: number; cy: number; camera: Camera } | null = null;
-  const [moving, setMoving] = createSignal(false);
+  /** The snap centre of the point being dragged, or null when none is. */
+  const [moving, setMoving] = createSignal<{ x: number; y: number } | null>(null);
   const [ghost, setGhost] = createSignal<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
 
   const shape = createMemo(() => shapeOf(props.doc, props.focus));
@@ -54,8 +55,15 @@ export function Editor(props: Props) {
     x: (x - props.width / 2) / props.camera.scale + props.camera.x,
     y: (y - props.height / 2) / props.camera.scale + props.camera.y,
   });
-  const snapped = (p: { x: number; y: number }) =>
-    props.snap ? { x: Math.round(p.x / GRID) * GRID, y: Math.round(p.y / GRID) * GRID } : p;
+  // The polar grid turns around the point touched last, as in 2014: touch the centre, then drag another point.
+  const [touched, setTouched] = createSignal<{ focus: Focus; index: number } | null>(null);
+  const pivot = createMemo(() => {
+    const t = touched();
+    const nodes = shape().nodes;
+    const index = t && t.focus === props.focus && t.index < nodes.length ? t.index : isRule() ? 1 : 0;
+    return nodes[index] ?? { x: 0, y: 0 };
+  });
+  const snapped = (p: { x: number; y: number }, center: { x: number; y: number } = pivot()) => snapPoint(props.snap, p, center);
 
   const local = (event: PointerEvent | WheelEvent) => {
     const rect = svg.getBoundingClientRect();
@@ -87,7 +95,7 @@ export function Editor(props: Props) {
     if (pointers.size === 2) {
       // A second finger turns any gesture into a pinch.
       if (drag?.kind === "node" && drag.moved) props.onEnd();
-      setMoving(false);
+      setMoving(null);
       setGhost(null);
       const [a, b] = [...pointers.values()];
       pinch = { distance: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, camera: props.camera };
@@ -108,7 +116,10 @@ export function Editor(props: Props) {
         const s = toScreen(shape().nodes[index].x, shape().nodes[index].y);
         setGhost({ x1: s.x, y1: s.y, x2: p.x, y2: p.y });
       } else if (!isAnchor(index)) {
-        drag = { kind: "node", index, pointer: event.pointerId, moved: false };
+        // The centre is fixed when the drag starts, so a point never snaps around itself.
+        drag = { kind: "node", index, pointer: event.pointerId, moved: false, center: { ...pivot() } };
+      } else {
+        setTouched({ focus: props.focus, index });
       }
       return;
     }
@@ -140,11 +151,11 @@ export function Editor(props: Props) {
 
     if (drag.kind === "node") {
       drag.moved = true;
-      setMoving(true);
-      const w = snapped(toWorld(p.x, p.y));
+      setMoving(drag.center);
+      const w = snapped(toWorld(p.x, p.y), drag.center);
       const current = shape();
-      const moving = drag.index;
-      const nodes = current.nodes.map((n, i) => (i === moving ? { ...n, x: w.x, y: w.y } : n));
+      const index = drag.index;
+      const nodes = current.nodes.map((n, i) => (i === index ? { ...n, x: w.x, y: w.y } : n));
       props.onLive(update({ ...current, nodes }));
     } else if (drag.kind === "link") {
       const g = ghost();
@@ -173,7 +184,8 @@ export function Editor(props: Props) {
     drag = null;
 
     if (finished.kind === "node") {
-      setMoving(false);
+      setMoving(null);
+      setTouched({ focus: props.focus, index: finished.index });
       if (finished.moved) props.onEnd();
     } else if (finished.kind === "link") {
       setGhost(null);
@@ -208,23 +220,11 @@ export function Editor(props: Props) {
   }
 
   // The grid shows only while it matters: while a point moves, or while points are being added.
-  const grid = createMemo(() => {
-    if (!props.snap || !(moving() || props.mode === "point")) return [];
-    let step = GRID;
-    while (step * props.camera.scale < 10) step *= 2;
-    const a = toWorld(0, 0);
-    const b = toWorld(props.width, props.height);
-    const lines: { x1: number; y1: number; x2: number; y2: number; major: boolean }[] = [];
-    for (let x = Math.ceil(a.x / step) * step; x <= b.x; x += step) {
-      const s = toScreen(x, 0).x;
-      lines.push({ x1: s, y1: 0, x2: s, y2: props.height, major: Math.abs(x - Math.round(x)) < 1e-9 });
-    }
-    for (let y = Math.ceil(a.y / step) * step; y <= b.y; y += step) {
-      const s = toScreen(0, y).y;
-      lines.push({ x1: 0, y1: s, x2: props.width, y2: s, major: Math.abs(y - Math.round(y)) < 1e-9 });
-    }
-    return lines;
-  });
+  const grid = createMemo(() =>
+    props.snap !== "off" && (moving() || props.mode === "point")
+      ? gridPaths(props.snap, props.camera, props.width, props.height, moving() ?? pivot())
+      : null,
+  );
 
   const links = createMemo(() => {
     const { nodes, links } = shape();
@@ -278,11 +278,14 @@ export function Editor(props: Props) {
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
     >
-      <g class="grid">
-        <For each={grid()} keyed={false}>
-          {(l) => <line x1={l().x1} y1={l().y1} x2={l().x2} y2={l().y2} class={{ major: l().major }} />}
-        </For>
-      </g>
+      <Show when={grid()}>
+        {(g) => (
+          <g class="grid">
+            <path d={g().minor} />
+            <path class="major" d={g().major} />
+          </g>
+        )}
+      </Show>
       <Show when={baseline()}>
         {(line) => <line class="baseline" x1={line().a.x} y1={line().a.y} x2={line().b.x} y2={line().b.y} />}
       </Show>

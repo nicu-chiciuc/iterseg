@@ -17,7 +17,7 @@ import { LINE, ruleName, type Doc, type Focus } from "./model";
 import { PRESETS, type Preset } from "./presets";
 import { drawThumb } from "./thumbs";
 
-export function Thumb(props: { doc: Doc; focus: Focus; label: string }) {
+export function Thumb(props: { doc: Doc; focus: Focus }) {
   let canvas!: HTMLCanvasElement;
   createEffect(
     () => ({ doc: props.doc, focus: props.focus }),
@@ -26,7 +26,8 @@ export function Thumb(props: { doc: Doc; focus: Focus; label: string }) {
       return () => cancelAnimationFrame(id);
     },
   );
-  return <canvas ref={canvas} class="thumb" role="img" aria-label={props.label} />;
+  // The button around it names it.
+  return <canvas ref={canvas} class="thumb" aria-hidden="true" />;
 }
 
 function Swatch(props: { color: string; label: string; onChange: (color: string) => void; onCommit: () => void }) {
@@ -79,7 +80,7 @@ export function RulesPanel(props: RulesProps) {
               aria-pressed={props.focus === "start" ? "true" : "false"}
               onClick={() => props.onFocus("start")}
             >
-              <Thumb doc={props.thumbs} focus="start" label="Start" />
+              <Thumb doc={props.thumbs} focus="start" />
               <span class="rule-name">Start</span>
             </button>
           </li>
@@ -98,10 +99,11 @@ export function RulesPanel(props: RulesProps) {
                   <button
                     type="button"
                     class="rule"
+                    aria-label={`Rule ${ruleName(index)}`}
                     aria-pressed={props.focus === index ? "true" : "false"}
                     onClick={() => props.onFocus(index)}
                   >
-                    <Thumb doc={props.thumbs} focus={index} label={`Rule ${ruleName(index)}`} />
+                    <Thumb doc={props.thumbs} focus={index} />
                     <span class="rule-name">{ruleName(index)}</span>
                   </button>
                 </Show>
@@ -140,7 +142,7 @@ export function RulesPanel(props: RulesProps) {
           <For each={PRESETS}>
             {(preset) => (
               <button type="button" class="preset" onClick={() => props.onPreset(preset)}>
-                <Thumb doc={preset.doc} focus="start" label={preset.name} />
+                <Thumb doc={preset.doc} focus="start" />
                 <span>{preset.name}</span>
               </button>
             )}
@@ -232,7 +234,7 @@ export function SettingsPanel(props: SettingsProps) {
           label="Depth"
           value={props.doc.depth}
           min={0}
-          max={20}
+          max={40}
           step={1}
           shown={String(props.doc.depth)}
           onChange={(depth) => set({ depth })}
