@@ -73,7 +73,7 @@ export function RulesPanel(props: RulesProps) {
     <div class="panel-body">
       <section class="section">
         <ul class="rules">
-          <li>
+          <li class="rule-row">
             <button
               type="button"
               class="rule"
@@ -278,15 +278,20 @@ export function SettingsPanel(props: SettingsProps) {
           ]}
           onChange={(background) => props.onCommit({ ...props.doc, background })}
         />
-        <div class="range">
-          <div class="range-head">
-            <span>Seed</span>
-            <span class="range-value">{props.doc.seed}</span>
+        <Show when={props.doc.rules.some((r) => r.nodes.some((n) => n.wobble > 0))}>
+          <div class="range">
+            <div class="range-head">
+              <span>Seed</span>
+              <span class="range-value">{props.doc.seed}</span>
+            </div>
+            <Button
+              class="wide"
+              onClick={() => props.onCommit({ ...props.doc, seed: Math.floor(Math.random() * 1_000_000) })}
+            >
+              <Icon name="shuffle" /> New seed
+            </Button>
           </div>
-          <Button class="wide" onClick={() => props.onCommit({ ...props.doc, seed: Math.floor(Math.random() * 1_000_000) })}>
-            <Icon name="shuffle" /> New seed
-          </Button>
-        </div>
+        </Show>
       </section>
       <section class="section">
         <div class="actions">

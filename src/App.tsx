@@ -1,5 +1,5 @@
 import { Button } from "@ui-sdk/solid/button";
-import { Drawer, DrawerContent, DrawerHandle, DrawerTitle } from "@ui-sdk/solid/drawer";
+import { Drawer, DrawerContent, DrawerHandle, DrawerTitle, type SnapPoint } from "@ui-sdk/solid/drawer";
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/solid/segmented-control";
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/solid/slider";
 import { Toggle } from "@ui-sdk/solid/toggle";
@@ -47,6 +47,8 @@ export function App() {
   const [leftOpen, setLeftOpen] = createSignal(true);
   const [rightOpen, setRightOpen] = createSignal(true);
   const [sheetTab, setSheetTab] = createSignal<"rules" | "settings">("rules");
+  const PEEK: SnapPoint = `${SHEET_PEEK}px`;
+  const [sheetSnap, setSheetSnap] = createSignal<SnapPoint>(PEEK);
   const [mode, setMode] = createSignal<Mode>("move");
   const [snap, setSnap] = createSignal<Snap>("grid");
   const [selection, setSelection] = createSignal<Selection>(null);
@@ -399,7 +401,7 @@ export function App() {
 
       <Show when={focusedRule()}>
         {(index) => (
-          <div class="focus-tag" style={{ left: `${area().x + 12}px`, top: `${TOOLBAR + 4}px` }}>
+          <div class="focus-tag" style={{ left: `${narrow() ? 8 : area().x + 12}px`, top: `${TOOLBAR + 4}px` }}>
             <span class="line-mark" style={{ "--swatch": doc().rules[index()]?.color }} />
             Rule {ruleName(index())}
             <button type="button" class="focus-back" onClick={() => changeFocus("start")}>
@@ -415,13 +417,14 @@ export function App() {
         selection={selection()}
         style={
           narrow()
-            ? { left: "8px", right: "8px", top: `${TOOLBAR + 44}px` }
+            ? { left: "8px", right: "8px", top: `${TOOLBAR + (focusedRule() ? 48 : 4)}px` }
             : { left: `${area().x + area().width / 2}px`, bottom: "16px", transform: "translateX(-50%)" }
         }
         onCommit={commit}
         onLive={live}
         onEnd={end}
         onDelete={deleteSelection}
+        onOpenRule={(index) => changeFocus(index)}
       />
 
       <Show when={notice()}>
@@ -438,7 +441,15 @@ export function App() {
       <Show
         when={!narrow()}
         fallback={
-          <Drawer open dismissible={false} modal={false} snapPoints={[`${SHEET_PEEK}px`, 0.55, 0.9]} modalAbove={0.9}>
+          <Drawer
+            open
+            dismissible={false}
+            modal={false}
+            snapPoints={[PEEK, 0.55, 0.9]}
+            snapPoint={sheetSnap()}
+            onSnapPointChange={(point) => setSheetSnap(point)}
+            modalAbove={0.9}
+          >
             <DrawerContent class="sheet">
               <DrawerHandle class="sheet-handle" aria-label="Resize" />
               <DrawerTitle class="visually-hidden">Panels</DrawerTitle>
@@ -446,7 +457,12 @@ export function App() {
                 class="sheet-tabs"
                 aria-label="Panel"
                 value={sheetTab()}
-                onValueChange={(v) => v && setSheetTab(v === "settings" ? "settings" : "rules")}
+                onValueChange={(v) => {
+                  if (!v) return;
+                  setSheetTab(v === "settings" ? "settings" : "rules");
+                  // A tab pressed while the sheet only peeks opens it.
+                  if (sheetSnap() === PEEK) setSheetSnap(0.55);
+                }}
               >
                 <SegmentedControlIndicator />
                 <SegmentedControlItem value="rules">Rules</SegmentedControlItem>
@@ -493,6 +509,7 @@ function SelectionBar(props: {
   onLive: (doc: Doc) => void;
   onEnd: () => void;
   onDelete: () => void;
+  onOpenRule: (index: number) => void;
 }) {
   const shape = () => shapeOf(props.doc, props.focus);
   const link = () => (props.selection?.kind === "link" ? shape().links[props.selection.index] : undefined);
@@ -543,6 +560,9 @@ function SelectionBar(props: {
               <Button class="icon-button" aria-label="Reverse" title="Reverse" onClick={() => editLink((x) => ({ from: x.to, to: x.from }))}>
                 <Icon name="reverse" />
               </Button>
+              <Show when={l().rule !== LINE && l().rule !== props.focus}>
+                <Button onClick={() => props.onOpenRule(l().rule)}>Edit {ruleName(l().rule)}</Button>
+              </Show>
             </>
           )}
         </Show>

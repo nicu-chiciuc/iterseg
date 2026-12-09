@@ -165,6 +165,16 @@ button {
   stroke-width: 3;
 }
 
+.node.source .dot {
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-dasharray: 3 3;
+}
+
+.editor[data-mode="point"] .link {
+  cursor: copy;
+}
+
 .node.selected .dot {
   stroke: var(--accent);
   stroke-width: 3;
@@ -237,8 +247,17 @@ button {
   cursor: pointer;
 }
 
-.narrow .focus-tag {
-  display: none;
+/* Bigger targets for fingers. */
+.narrow .icon-button[data-slot],
+.narrow .toolbar [data-slot="segmented-control-item"],
+.narrow .selection-bar [data-slot="button"],
+.narrow .rule-pick {
+  min-width: 40px;
+  height: 40px;
+}
+
+.narrow .toolbar [data-slot="segmented-control-item"] {
+  min-width: 36px;
 }
 
 .selection-bar {

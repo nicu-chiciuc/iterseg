@@ -41,6 +41,12 @@ export function Editor(props: Props) {
   let pinch: { distance: number; cx: number; cy: number; camera: Camera } | null = null;
   /** The snap centre of the point being dragged, or null when none is. */
   const [moving, setMoving] = createSignal<{ x: number; y: number } | null>(null);
+  /** In link mode, a point tapped once waits for a second tap on the point the link goes to. */
+  const [waiting, setWaiting] = createSignal<{ focus: Focus; index: number } | null>(null);
+  const source = () => {
+    const w = waiting();
+    return props.mode === "link" && w && w.focus === props.focus && w.index < shape().nodes.length ? w.index : null;
+  };
   const [ghost, setGhost] = createSignal<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
 
   const shape = createMemo(() => shapeOf(props.doc, props.focus));
@@ -86,6 +92,35 @@ export function Editor(props: Props) {
 
   const update = (next: Shape) => withShape(props.doc, props.focus, next);
 
+  /** Adds a link unless it exists; returns whether it did. */
+  const addLink = (from: number, to: number) => {
+    const current = shape();
+    if (to < 0 || to === from || current.links.some((l) => l.from === from && l.to === to)) return false;
+    const links = [...current.links, { from, to, rule: props.linkRule, mirror: false }];
+    props.onCommit(update({ ...current, links }));
+    props.onSelect({ kind: "link", index: links.length - 1 });
+    return true;
+  };
+
+  /** Puts a point on a link where it was pressed; the two halves keep the link's rule and mirror. */
+  const split = (index: number, x: number, y: number) => {
+    const current = shape();
+    const link = current.links[index];
+    const a = current.nodes[link.from];
+    const b = current.nodes[link.to];
+    const w = toWorld(x, y);
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const t = Math.min(0.95, Math.max(0.05, ((w.x - a.x) * dx + (w.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    const at = snapped({ x: a.x + dx * t, y: a.y + dy * t });
+    const node = current.nodes.length;
+    const links = current.links.flatMap((l, i) =>
+      i === index ? [{ ...l, to: node }, { ...l, from: node }] : [l],
+    );
+    props.onCommit(update({ nodes: [...current.nodes, { x: at.x, y: at.y, wobble: 0 }], links }));
+    props.onSelect({ kind: "node", index: node });
+  };
+
   function onPointerDown(event: PointerEvent) {
     if (event.button !== 0 && event.pointerType === "mouse") return;
     svg.setPointerCapture(event.pointerId);
@@ -112,6 +147,12 @@ export function Editor(props: Props) {
       const index = Number(nodeIndex);
       props.onSelect({ kind: "node", index });
       if (props.mode === "link") {
+        const from = source();
+        if (from !== null && from !== index) {
+          setWaiting(null);
+          addLink(from, index);
+          return;
+        }
         drag = { kind: "link", from: index, pointer: event.pointerId };
         const s = toScreen(shape().nodes[index].x, shape().nodes[index].y);
         setGhost({ x1: s.x, y1: s.y, x2: p.x, y2: p.y });
@@ -124,9 +165,11 @@ export function Editor(props: Props) {
       return;
     }
     if (linkIndex != null) {
-      props.onSelect({ kind: "link", index: Number(linkIndex) });
+      if (props.mode === "point") split(Number(linkIndex), p.x, p.y);
+      else props.onSelect({ kind: "link", index: Number(linkIndex) });
       return;
     }
+    setWaiting(null);
     drag = { kind: "pan", pointer: event.pointerId, x: p.x, y: p.y, camera: props.camera, moved: false };
   }
 
@@ -190,13 +233,9 @@ export function Editor(props: Props) {
     } else if (finished.kind === "link") {
       setGhost(null);
       const to = nodeAt(p.x, p.y);
-      const current = shape();
-      const exists = current.links.some((l) => l.from === finished.from && l.to === to);
-      if (to >= 0 && to !== finished.from && !exists) {
-        const links = [...current.links, { from: finished.from, to, rule: props.linkRule, mirror: false }];
-        props.onCommit(update({ ...current, links }));
-        props.onSelect({ kind: "link", index: links.length - 1 });
-      }
+      // Released on the same point: a tap, so the next tapped point gets the link.
+      if (to === finished.from) setWaiting({ focus: props.focus, index: finished.from });
+      else addLink(finished.from, to);
     } else if (finished.kind === "pan" && !finished.moved) {
       if (props.mode === "point") {
         const w = snapped(toWorld(p.x, p.y));
@@ -306,7 +345,14 @@ export function Editor(props: Props) {
       <For each={nodes()} keyed={false}>
         {(n, index) => (
           <g
-            class={["node", { anchor: n().anchor, selected: props.selection?.kind === "node" && props.selection.index === index }]}
+            class={[
+              "node",
+              {
+                anchor: n().anchor,
+                source: source() === index,
+                selected: props.selection?.kind === "node" && props.selection.index === index,
+              },
+            ]}
             data-node={index}
           >
             <Show when={n().ring > 0}>
