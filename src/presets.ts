@@ -16,7 +16,7 @@ const rule = (index: number, own: N[], list: L[], hidden = false): Rule => ({
 
 const line = (): Rule => ({ color: PALETTE[0], hidden: false, nodes: anchors(), links: [] });
 
-const base = { seed: 1, detail: 2, opacity: 0.8, width: "scaled" as const, background: "light" as const };
+const base = { seed: 1, detail: 1, opacity: 0.8, width: "scaled" as const, background: "light" as const };
 
 /** One segment of rule A, from bottom to top. */
 const upright = { nodes: nodes([[0, 0.5], [0, -0.5]]), links: links([[0, 1, 1]]) };
