@@ -13,7 +13,7 @@ import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from
 import { Toggle } from "@ui-sdk/solid/toggle";
 import { createEffect, For, Show } from "solid-js";
 import { Icon } from "./icons";
-import { LINE, ruleName, type Doc, type Focus } from "./model";
+import { LINE, MAX_DEPTH, ruleName, type Doc, type Focus } from "./model";
 import { PRESETS, type Preset } from "./presets";
 import { drawThumb } from "./thumbs";
 
@@ -160,9 +160,13 @@ function Range(props: {
   max: number;
   step: number;
   shown: string;
+  /** For a slider whose position is not its value: from the value to the position, and back. */
+  scale?: { position: (value: number) => number; value: (position: number) => number };
   onChange: (value: number) => void;
   onCommit: () => void;
 }) {
+  const position = (value: number) => (props.scale ? props.scale.position(value) : value);
+  const value = (position: number) => (props.scale ? props.scale.value(position) : position);
   return (
     <div class="range">
       <div class="range-head">
@@ -170,11 +174,12 @@ function Range(props: {
         <span class="range-value">{props.shown}</span>
       </div>
       <Slider
-        value={props.value}
-        min={props.min}
-        max={props.max}
+        value={position(props.value)}
+        min={position(props.min)}
+        max={position(props.max)}
         step={props.step}
-        onValueChange={(value) => props.onChange(typeof value === "number" ? value : value[0])}
+        format={(p) => String(value(p))}
+        onValueChange={(p) => props.onChange(value(typeof p === "number" ? p : p[0]))}
         onValueCommit={() => props.onCommit()}
       >
         <SliderControl>
@@ -236,8 +241,10 @@ export function SettingsPanel(props: SettingsProps) {
           label="Depth"
           value={props.doc.depth}
           min={0}
-          max={40}
-          step={1}
+          max={MAX_DEPTH}
+          step={0.002}
+          // Most drawings want a depth under 20, so the first third of the slider covers that.
+          scale={{ position: (d) => Math.sqrt(d / MAX_DEPTH), value: (p) => Math.round(MAX_DEPTH * p * p) }}
           shown={String(props.doc.depth)}
           onChange={(depth) => set({ depth })}
           onCommit={props.onEnd}

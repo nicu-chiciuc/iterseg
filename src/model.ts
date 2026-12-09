@@ -27,6 +27,9 @@ export type Focus = "start" | number;
 export type Camera = { x: number; y: number; scale: number };
 
 export const LINE = 0;
+/** The farthest a point can wobble, in lengths of the segment it is part of. */
+export const MAX_WOBBLE = 2;
+export const MAX_DEPTH = 200;
 export const ANCHORS = 2;
 
 export const BACKGROUNDS = { dark: "#0d0d0f", light: "#ffffff" } as const;

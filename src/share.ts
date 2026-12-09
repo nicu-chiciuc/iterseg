@@ -1,4 +1,4 @@
-import { ANCHORS, LINE, type Doc, type Link, type Node, type Rule, type Shape } from "./model";
+import { ANCHORS, LINE, MAX_DEPTH, MAX_WOBBLE, type Doc, type Link, type Node, type Rule, type Shape } from "./model";
 
 // The link holds the whole doc as readable query parameters:
 //
@@ -59,7 +59,7 @@ function parsePoints(text: string, what: string): Node[] {
     return {
       x: number(parts[0], `${what} points`, -1e6, 1e6),
       y: number(parts[1], `${what} points`, -1e6, 1e6),
-      wobble: parts.length === 3 ? number(parts[2], `${what} wobble`, 0, 2) : 0,
+      wobble: parts.length === 3 ? number(parts[2], `${what} wobble`, 0, MAX_WOBBLE) : 0,
     };
   });
 }
@@ -112,7 +112,7 @@ export function decodeDoc(params: URLSearchParams): Doc {
   if (lines !== "thin" && lines !== "scaled") fail("lines");
   if (bg !== "light" && bg !== "dark") fail("bg");
   return {
-    depth: number(params.get("depth"), "depth", 0, 60),
+    depth: number(params.get("depth"), "depth", 0, MAX_DEPTH),
     detail: number(params.get("seg"), "seg", 0.25, 50),
     opacity: number(params.get("alpha"), "alpha", 0, 1),
     width: lines,

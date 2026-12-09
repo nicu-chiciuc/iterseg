@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { ANCHORS, shapeOf, withShape, type Camera, type Doc, type Focus, type Shape } from "./model";
+import { ANCHORS, MAX_WOBBLE, shapeOf, withShape, type Camera, type Doc, type Focus, type Shape } from "./model";
 import { gridPaths, snapPoint, type Snap } from "./snap";
 
 export type Mode = "move" | "point" | "link";
@@ -28,10 +28,13 @@ type Props = {
 
 const NODE_RADIUS = 7;
 const HIT = 18;
+/** How far from a selected rule point its wobble handle sits when it has no wobble. */
+const HANDLE = 22;
 
 type Drag =
   | { kind: "node"; index: number; pointer: number; moved: boolean; center: { x: number; y: number } }
   | { kind: "link"; from: number; pointer: number }
+  | { kind: "wobble"; index: number; pointer: number; moved: boolean }
   | { kind: "pan"; pointer: number; x: number; y: number; camera: Camera; moved: boolean }
   | { kind: "pinch" };
 
@@ -141,6 +144,12 @@ export function Editor(props: Props) {
     }
     if (pointers.size > 2) return;
 
+    const handle = event.target instanceof Element ? event.target.closest("[data-wobble]") : null;
+    if (handle) {
+      drag = { kind: "wobble", index: Number(handle.getAttribute("data-wobble")), pointer: event.pointerId, moved: false };
+      return;
+    }
+
     const target = event.target instanceof Element ? event.target.closest("[data-node],[data-link]") : null;
     const nodeIndex = target?.getAttribute("data-node");
     const linkIndex = target?.getAttribute("data-link");
@@ -202,6 +211,16 @@ export function Editor(props: Props) {
       const index = drag.index;
       const nodes = current.nodes.map((n, i) => (i === index ? { ...n, x: w.x, y: w.y } : n));
       props.onLive(update({ ...current, nodes }));
+    } else if (drag.kind === "wobble") {
+      drag.moved = true;
+      const current = shape();
+      const index = drag.index;
+      const n = current.nodes[index];
+      const w = toWorld(p.x, p.y);
+      // Close to the point means no wobble, so it can be dragged back to nothing.
+      const distance = Math.hypot(w.x - n.x, w.y - n.y);
+      const wobble = distance * props.camera.scale < HANDLE ? 0 : Math.min(MAX_WOBBLE, Math.round(distance * 100) / 100);
+      props.onLive(update({ ...current, nodes: current.nodes.map((m, i) => (i === index ? { ...m, wobble } : m)) }));
     } else if (drag.kind === "link") {
       const g = ghost();
       if (g) setGhost({ ...g, x2: p.x, y2: p.y });
@@ -228,7 +247,9 @@ export function Editor(props: Props) {
     const finished = drag;
     drag = null;
 
-    if (finished.kind === "node") {
+    if (finished.kind === "wobble") {
+      if (finished.moved) props.onEnd();
+    } else if (finished.kind === "node") {
       setMoving(null);
       setTouched({ focus: props.focus, index: finished.index });
       if (finished.moved) props.onEnd();
@@ -302,6 +323,17 @@ export function Editor(props: Props) {
   );
 
   // The segment a rule replaces, from its start (green) to its end (red), with an arrow halfway.
+  // The wobble of the selected point in a rule: a handle on the edge of its disc, dragged like 2014's Ctrl-drag.
+  const wobbleHandle = createMemo(() => {
+    const sel = props.selection;
+    if (!isRule() || sel?.kind !== "node" || isAnchor(sel.index)) return null;
+    const n = shape().nodes[sel.index];
+    if (!n) return null;
+    const s = toScreen(n.x, n.y);
+    const r = Math.max(n.wobble * props.camera.scale, HANDLE);
+    return { index: sel.index, x: s.x + r, y: s.y };
+  });
+
   const baseline = createMemo(() => {
     if (!isRule()) return null;
     const a = toScreen(0, 0);
@@ -387,6 +419,14 @@ export function Editor(props: Props) {
           </g>
         )}
       </For>
+      <Show when={wobbleHandle()}>
+        {(h) => (
+          <g class="wobble-handle" data-wobble={h().index}>
+            <circle class="hit" cx={h().x} cy={h().y} r={HIT} />
+            <circle class="dot" cx={h().x} cy={h().y} r={5} />
+          </g>
+        )}
+      </Show>
     </svg>
   );
 }

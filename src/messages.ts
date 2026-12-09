@@ -19,5 +19,5 @@ export type ToWorker =
 
 export type FromWorker =
   | { type: "progress"; id: number; segments: number }
-  | { type: "done"; id: number; segments: number; ms: number }
+  | { type: "done"; id: number; segments: number; ms: number; capped: boolean }
   | { type: "exported"; id: number; blob: Blob };

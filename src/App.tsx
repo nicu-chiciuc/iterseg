@@ -24,6 +24,7 @@ import { PRESETS, type Preset } from "./presets";
 import { Renderer, type RenderStatus } from "./renderer";
 import { decodeDoc, decodeView, encodeDoc, encodeView, hasDoc } from "./share";
 import type { Snap } from "./snap";
+import { MAX_WOBBLE } from "./model";
 
 const PANEL = 272;
 const TOOLBAR = 60;
@@ -71,7 +72,7 @@ export function App() {
     }
   };
   const [selection, setSelection] = createSignal<Selection>(null);
-  const [status, setStatus] = createSignal<RenderStatus>({ busy: false, segments: 0, ms: 0 });
+  const [status, setStatus] = createSignal<RenderStatus>({ busy: false, segments: 0, ms: 0, capped: false });
   const [renderer, setRenderer] = createSignal<Renderer | null>(null);
   const [notice, setNotice] = createSignal<string | null>(null);
   const [copied, setCopied] = createSignal(false);
@@ -314,7 +315,9 @@ export function App() {
   const statusText = createMemo(() => {
     const s = status();
     const count = s.segments.toLocaleString("en");
-    return s.busy ? `Drawing, ${count} segments` : `${count} segments in ${Math.round(s.ms)} ms`;
+    if (s.busy) return `Drawing, ${count} segments`;
+    if (s.capped) return `Stopped at ${count} segments. Lower the depth or raise the smallest segment.`;
+    return `${count} segments in ${Math.round(s.ms)} ms`;
   });
 
   const rulesPanel = () => (
@@ -592,7 +595,7 @@ function SelectionBar(props: {
           {(n) => (
             <div class="wobble-field">
               <span>Wobble</span>
-              <Slider value={n().wobble} min={0} max={0.5} step={0.01} onValueChange={(v) => setWobble(typeof v === "number" ? v : v[0])} onValueCommit={() => props.onEnd()}>
+              <Slider value={n().wobble} min={0} max={MAX_WOBBLE} step={0.01} onValueChange={(v) => setWobble(typeof v === "number" ? v : v[0])} onValueCommit={() => props.onEnd()}>
                 <SliderControl>
                   <SliderTrack>
                     <SliderIndicator />

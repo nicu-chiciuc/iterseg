@@ -6,6 +6,8 @@ type Picture = { canvas: OffscreenCanvas; camera: Camera; width: number; height:
 
 const SLICE_MS = 12;
 const STEP = 4000;
+/** A drawing stops here and says so, so a rule that never gets smaller cannot run forever. */
+const LIMIT = 10_000_000;
 
 let front: OffscreenCanvas | null = null;
 let back = new OffscreenCanvas(1, 1);
@@ -88,6 +90,8 @@ function run() {
   const until = performance.now() + SLICE_MS;
   let finished = false;
   while (!finished && performance.now() < until) finished = current.expansion.step(STEP, current.painter.sink);
+  const capped = !finished && current.expansion.segments >= LIMIT;
+  if (capped) finished = true;
   current.painter.flush();
   const now = performance.now();
   if (finished) {
@@ -97,7 +101,7 @@ function run() {
     const { camera, pixelRatio, focus } = current.request;
     last = { canvas: done, camera, width: done.width, height: done.height, pixelRatio, focus };
     job = null;
-    post({ type: "done", id: current.request.id, segments: current.expansion.segments, ms: now - current.started });
+    post({ type: "done", id: current.request.id, segments: current.expansion.segments, ms: now - current.started, capped });
     return;
   }
   if (current.progressive) present(false);

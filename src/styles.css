@@ -181,6 +181,20 @@ button {
   stroke-width: 3;
 }
 
+.wobble-handle {
+  cursor: ew-resize;
+}
+
+.wobble-handle .hit {
+  fill: transparent;
+}
+
+.wobble-handle .dot {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
 .node.source .dot {
   stroke: var(--accent);
   stroke-width: 3;

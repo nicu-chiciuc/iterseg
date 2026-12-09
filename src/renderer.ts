@@ -1,6 +1,6 @@
 import type { FromWorker, RenderRequest, ToWorker } from "./messages";
 
-export type RenderStatus = { busy: boolean; segments: number; ms: number };
+export type RenderStatus = { busy: boolean; segments: number; ms: number; capped: boolean };
 
 /** The main thread's side of the render worker, which owns the canvas. */
 export class Renderer {
@@ -18,7 +18,7 @@ export class Renderer {
         this.exports.get(m.id)?.(m.blob);
         this.exports.delete(m.id);
       } else if (m.id === this.latest) {
-        onStatus({ busy: m.type === "progress", segments: m.segments, ms: m.type === "done" ? m.ms : 0 });
+        onStatus({ busy: m.type === "progress", segments: m.segments, ms: m.type === "done" ? m.ms : 0, capped: m.type === "done" && m.capped });
       }
     };
     this.worker.onerror = (event) => {
