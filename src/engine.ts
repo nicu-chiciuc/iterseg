@@ -191,14 +191,21 @@ export function measure(doc: Doc, focus: Focus, budget = 60_000): Box | null {
   if (!Number.isFinite(seedBox.minX)) return null;
   const size = Math.max(seedBox.maxX - seedBox.minX, seedBox.maxY - seedBox.minY, 1e-6);
   const scale = 400 / size;
-  const frame: Frame = { width: 0, height: 0, camera: { x: 0, y: 0, scale }, detail: 3, cull: false };
+  const unhidden = { ...doc, rules: doc.rules.map((r) => ({ ...r, hidden: false })) };
+  // A drawing too big for the budget is measured again with coarser segments: a partial run would
+  // see only the first branches and crop the rest.
+  let visible = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  for (let detail = 3, tries = 0; tries < 6; detail *= 4, tries++) {
+    const run = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    const frame: Frame = { width: 0, height: 0, camera: { x: 0, y: 0, scale }, detail, cull: false };
+    const finished = new Expansion(unhidden, focus, frame).step(budget, (x1, y1, x2, y2) => {
+      grow(run, x1 / scale, y1 / scale);
+      grow(run, x2 / scale, y2 / scale);
+    });
+    visible = run;
+    if (finished) break;
+  }
   const box = { ...seedBox };
-  const visible = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
-  const expansion = new Expansion({ ...doc, rules: doc.rules.map((r) => ({ ...r, hidden: false })) }, focus, frame);
-  expansion.step(budget, (x1, y1, x2, y2) => {
-    grow(visible, x1 / scale, y1 / scale);
-    grow(visible, x2 / scale, y2 / scale);
-  });
   if (!Number.isFinite(visible.minX)) return box;
   grow(box, visible.minX, visible.minY);
   grow(box, visible.maxX, visible.maxY);
