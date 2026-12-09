@@ -32,6 +32,15 @@ const NARROW = "(max-width: 760px)";
 
 const focusKey = (focus: Focus) => String(focus);
 
+const GRID_KEY = "iterseg.grid";
+function readGridAlways(): boolean {
+  try {
+    return localStorage.getItem(GRID_KEY) === "always";
+  } catch {
+    return false;
+  }
+}
+
 export function App() {
   let canvas!: HTMLCanvasElement;
 
@@ -51,6 +60,16 @@ export function App() {
   const [sheetSnap, setSheetSnap] = createSignal<SnapPoint>(PEEK);
   const [mode, setMode] = createSignal<Mode>("move");
   const [snap, setSnap] = createSignal<Snap>("grid");
+  // A viewer's own preference, so it lives in this browser, not in the link.
+  const [gridAlways, setGridAlways] = createSignal(readGridAlways());
+  const changeGridAlways = (always: boolean) => {
+    setGridAlways(always);
+    try {
+      localStorage.setItem(GRID_KEY, always ? "always" : "moving");
+    } catch {
+      // Storage can be off; the choice then lasts until the page closes.
+    }
+  };
   const [selection, setSelection] = createSignal<Selection>(null);
   const [status, setStatus] = createSignal<RenderStatus>({ busy: false, segments: 0, ms: 0 });
   const [renderer, setRenderer] = createSignal<Renderer | null>(null);
@@ -322,6 +341,8 @@ export function App() {
       onCopyLink={copyLink}
       onDownload={download}
       copied={copied()}
+      gridAlways={gridAlways()}
+      onGridAlways={changeGridAlways}
     />
   );
 
@@ -343,6 +364,7 @@ export function App() {
           height={size().height}
           mode={mode()}
           snap={snap()}
+          gridAlways={gridAlways()}
           selection={selection()}
           linkRule={linkRule()}
           onSelect={setSelection}

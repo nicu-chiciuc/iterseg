@@ -223,6 +223,8 @@ export type SettingsProps = {
   onCopyLink: () => void;
   onDownload: () => void;
   copied: boolean;
+  gridAlways: boolean;
+  onGridAlways: (always: boolean) => void;
 };
 
 export function SettingsPanel(props: SettingsProps) {
@@ -277,6 +279,15 @@ export function SettingsPanel(props: SettingsProps) {
             { value: "light", label: "Light" },
           ]}
           onChange={(background) => props.onCommit({ ...props.doc, background })}
+        />
+        <Choice
+          label="Grid"
+          value={props.gridAlways ? "always" : "moving"}
+          options={[
+            { value: "moving", label: "While editing" },
+            { value: "always", label: "Always" },
+          ]}
+          onChange={(v) => props.onGridAlways(v === "always")}
         />
         <Show when={props.doc.rules.some((r) => r.nodes.some((n) => n.wobble > 0))}>
           <div class="range">

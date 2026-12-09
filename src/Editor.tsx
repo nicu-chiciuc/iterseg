@@ -13,6 +13,8 @@ type Props = {
   height: number;
   mode: Mode;
   snap: Snap;
+  /** Whether the grid shows all the time, or only while a point moves or points are added. */
+  gridAlways: boolean;
   selection: Selection;
   /** The rule a new link gets. */
   linkRule: number;
@@ -260,7 +262,7 @@ export function Editor(props: Props) {
 
   // The grid shows only while it matters: while a point moves, or while points are being added.
   const grid = createMemo(() =>
-    props.snap !== "off" && (moving() || props.mode === "point")
+    props.snap !== "off" && (props.gridAlways || moving() || props.mode === "point")
       ? gridPaths(props.snap, props.camera, props.width, props.height, moving() ?? pivot())
       : null,
   );
@@ -299,7 +301,20 @@ export function Editor(props: Props) {
     })),
   );
 
-  const baseline = createMemo(() => (isRule() ? { a: toScreen(0, 0), b: toScreen(1, 0) } : null));
+  // The segment a rule replaces, from its start (green) to its end (red), with an arrow halfway.
+  const baseline = createMemo(() => {
+    if (!isRule()) return null;
+    const a = toScreen(0, 0);
+    const b = toScreen(1, 0);
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const ux = (b.x - a.x) / length;
+    const uy = (b.y - a.y) / length;
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const size = Math.min(8, length / 6);
+    const chevron = `M${mx - ux * size + uy * size} ${my - uy * size - ux * size}L${mx} ${my}L${mx - ux * size - uy * size} ${my - uy * size + ux * size}`;
+    return { a, b, chevron };
+  });
 
   return (
     <svg
@@ -326,7 +341,12 @@ export function Editor(props: Props) {
         )}
       </Show>
       <Show when={baseline()}>
-        {(line) => <line class="baseline" x1={line().a.x} y1={line().a.y} x2={line().b.x} y2={line().b.y} />}
+        {(line) => (
+          <g class="baseline">
+            <line x1={line().a.x} y1={line().a.y} x2={line().b.x} y2={line().b.y} />
+            <path d={line().chevron} />
+          </g>
+        )}
       </Show>
       <For each={links()} keyed={false}>
         {(l, index) => (
@@ -349,6 +369,8 @@ export function Editor(props: Props) {
               "node",
               {
                 anchor: n().anchor,
+                start: n().anchor && index === 0,
+                end: n().anchor && index === 1,
                 source: source() === index,
                 selected: props.selection?.kind === "node" && props.selection.index === index,
               },

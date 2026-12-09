@@ -93,11 +93,20 @@ button {
   stroke: var(--faint-major);
 }
 
-.baseline {
+.baseline line {
   stroke: var(--fg);
   stroke-opacity: 0.35;
   stroke-width: 1.5;
   stroke-dasharray: 4 5;
+}
+
+.baseline path {
+  fill: none;
+  stroke: var(--fg);
+  stroke-opacity: 0.55;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .link {
@@ -157,8 +166,15 @@ button {
   cursor: default;
 }
 
-.node.anchor .dot {
-  fill: var(--fg);
+/* A rule's ends, in the 2014 colours: green where the segment starts, red where it ends. */
+.node.start .dot {
+  fill: #2f9e44;
+  stroke: #2f9e44;
+}
+
+.node.end .dot {
+  fill: #e03131;
+  stroke: #e03131;
 }
 
 .node:hover .dot {
