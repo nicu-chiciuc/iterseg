@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { ANCHORS, MAX_WOBBLE, shapeOf, withShape, type Camera, type Doc, type Focus, type Shape } from "./model";
+import { ANCHORS, MAX_WOBBLE, shapeOf, span, withShape, type Camera, type Doc, type Focus, type Shape } from "./model";
 import { gridPaths, snapPoint, type Snap } from "./snap";
 
 export type Mode = "move" | "point" | "link";
@@ -167,11 +167,9 @@ export function Editor(props: Props) {
         drag = { kind: "link", from: index, pointer: event.pointerId };
         const s = toScreen(shape().nodes[index].x, shape().nodes[index].y);
         setGhost({ x1: s.x, y1: s.y, x2: p.x, y2: p.y });
-      } else if (!isAnchor(index)) {
+      } else {
         // The centre is fixed when the drag starts, so a point never snaps around itself.
         drag = { kind: "node", index, pointer: event.pointerId, moved: false, center: { ...pivot() } };
-      } else {
-        setTouched({ focus: props.focus, index });
       }
       return;
     }
@@ -209,6 +207,9 @@ export function Editor(props: Props) {
       const w = snapped(toWorld(p.x, p.y), drag.center);
       const current = shape();
       const index = drag.index;
+      // A rule's start and end never meet: the rule would have no direction.
+      const other = isAnchor(index) ? current.nodes[1 - index] : null;
+      if (other && Math.hypot(w.x - other.x, w.y - other.y) < 1e-9) return;
       const nodes = current.nodes.map((n, i) => (i === index ? { ...n, x: w.x, y: w.y } : n));
       props.onLive(update({ ...current, nodes }));
     } else if (drag.kind === "wobble") {
@@ -219,7 +220,7 @@ export function Editor(props: Props) {
       const w = toWorld(p.x, p.y);
       // Close to the point means no wobble, so it can be dragged back to nothing.
       const distance = Math.hypot(w.x - n.x, w.y - n.y);
-      const wobble = distance * props.camera.scale < HANDLE ? 0 : Math.min(MAX_WOBBLE, Math.round(distance * 100) / 100);
+      const wobble = distance * props.camera.scale < HANDLE ? 0 : Math.min(MAX_WOBBLE * span(current.nodes), Math.round(distance * 100) / 100);
       props.onLive(update({ ...current, nodes: current.nodes.map((m, i) => (i === index ? { ...m, wobble } : m)) }));
     } else if (drag.kind === "link") {
       const g = ghost();
@@ -322,11 +323,11 @@ export function Editor(props: Props) {
     })),
   );
 
-  // The segment a rule replaces, from its start (green) to its end (red), with an arrow halfway.
-  // The wobble of the selected point in a rule: a handle on the edge of its disc, dragged like 2014's Ctrl-drag.
+  // The wobble of the selected point in a rule: a handle on the edge of its disc, dragged like 2014's
+  // Ctrl-drag. The start cannot wobble: it is where the segment the rule replaces begins.
   const wobbleHandle = createMemo(() => {
     const sel = props.selection;
-    if (!isRule() || sel?.kind !== "node" || isAnchor(sel.index)) return null;
+    if (!isRule() || sel?.kind !== "node" || sel.index === 0) return null;
     const n = shape().nodes[sel.index];
     if (!n) return null;
     const s = toScreen(n.x, n.y);
@@ -334,10 +335,12 @@ export function Editor(props: Props) {
     return { index: sel.index, x: s.x + r, y: s.y };
   });
 
+  // The segment a rule replaces, from its start (green) to its end (red), with an arrow halfway.
   const baseline = createMemo(() => {
     if (!isRule()) return null;
-    const a = toScreen(0, 0);
-    const b = toScreen(1, 0);
+    const [start, end] = shape().nodes;
+    const a = toScreen(start.x, start.y);
+    const b = toScreen(end.x, end.y);
     const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const ux = (b.x - a.x) / length;
     const uy = (b.y - a.y) / length;

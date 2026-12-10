@@ -1,4 +1,4 @@
-import { ANCHORS, LINE, MAX_DEPTH, MAX_WOBBLE, type Doc, type Link, type Node, type Rule, type Shape } from "./model";
+import { ANCHORS, anchors, LINE, MAX_DEPTH, MAX_WOBBLE, span, type Doc, type Link, type Node, type Rule, type Shape } from "./model";
 
 // The link holds the whole doc as readable query parameters:
 //
@@ -10,8 +10,9 @@ import { ANCHORS, LINE, MAX_DEPTH, MAX_WOBBLE, type Doc, type Link, type Node, t
 //
 // A shape is `points~links`. A point is `x,y` or `x,y,wobble`; a link is `from,to,rule`, with `m`
 // after the rule when it is mirrored. Rule 0 is the line, rule 1 is `a`, and so on. A rule's
-// points leave out its two ends, (0, 0) and (1, 0), which are its points 0 and 1. A colour that
-// starts with `!` is hidden. `v` is the view: its centre, and the width it shows across the
+// points 0 and 1 are its start and end. They are left out when they sit at (0, 0) and (1, 0);
+// otherwise they come first, as `color~start;end~points~links`. A colour that starts with `!` is
+// hidden. `v` is the view: its centre, and the width it shows across the
 // canvas's shorter side.
 
 const num = (n: number) => String(Number(n.toFixed(5)));
@@ -35,7 +36,10 @@ export function encodeDoc(doc: Doc): string {
   ];
   doc.rules.forEach((r, i) => {
     const color = `${r.hidden ? "!" : ""}${r.color.slice(1)}`;
-    parts.push([ruleParam(i), i === LINE ? color : `${color}~${pointsText(r.nodes.slice(ANCHORS))}~${linksText(r.links)}`]);
+    const ends = r.nodes.slice(0, ANCHORS);
+    const moved = ends.some((n, k) => n.x !== anchors()[k].x || n.y !== anchors()[k].y || n.wobble > 0);
+    const shape = `${pointsText(r.nodes.slice(ANCHORS))}~${linksText(r.links)}`;
+    parts.push([ruleParam(i), i === LINE ? color : `${color}~${moved ? `${pointsText(ends)}~` : ""}${shape}`]);
   });
   // These characters are all allowed in a query as they are, so the link stays readable.
   return parts.map(([k, v]) => `${k}=${v}`).join("&");
@@ -51,7 +55,7 @@ function number(text: string | null, what: string, min: number, max: number): nu
   return value;
 }
 
-function parsePoints(text: string, what: string): Node[] {
+function parsePoints(text: string, what: string, maxWobble = MAX_WOBBLE): Node[] {
   if (text === "") return [];
   return text.split(";").map((item) => {
     const parts = item.split(",");
@@ -59,7 +63,7 @@ function parsePoints(text: string, what: string): Node[] {
     return {
       x: number(parts[0], `${what} points`, -1e6, 1e6),
       y: number(parts[1], `${what} points`, -1e6, 1e6),
-      wobble: parts.length === 3 ? number(parts[2], `${what} wobble`, 0, MAX_WOBBLE) : 0,
+      wobble: parts.length === 3 ? number(parts[2], `${what} wobble`, 0, maxWobble) : 0,
     };
   });
 }
@@ -78,8 +82,17 @@ function parseLinks(text: string, what: string, nodes: number, rules: number): L
 function parseShape(text: string, what: string, rules: number, ends: Node[]): Shape {
   const parts = text.split("~");
   if (parts.length !== 2) fail(what);
-  const nodes = [...ends, ...parsePoints(parts[0], what)];
+  const maxWobble = ends.length === ANCHORS ? MAX_WOBBLE * span(ends) : MAX_WOBBLE;
+  const nodes = [...ends, ...parsePoints(parts[0], what, maxWobble)];
   return { nodes, links: parseLinks(parts[1], what, nodes.length, rules) };
+}
+
+/** A rule's start and end, as the link writes them. */
+function parseEnds(text: string, what: string): Node[] {
+  const ends = parsePoints(text, what, Infinity);
+  if (ends.length !== ANCHORS || ends[0].wobble > 0 || span(ends) === 0) fail(`${what} ends`);
+  if (ends[1].wobble > MAX_WOBBLE * span(ends)) fail(`${what} wobble`);
+  return ends;
 }
 
 /** Whether a query holds a doc at all. */
@@ -90,10 +103,6 @@ export function decodeDoc(params: URLSearchParams): Doc {
   for (let i = 0; params.has(ruleParam(i)); i++) ruleTexts.push(params.get(ruleParam(i)) ?? "");
   if (ruleTexts.length === 0) fail("rules");
   const count = ruleTexts.length;
-  const ends = (): Node[] => [
-    { x: 0, y: 0, wobble: 0 },
-    { x: 1, y: 0, wobble: 0 },
-  ];
   const rules: Rule[] = ruleTexts.map((text, i) => {
     const [colorText, ...rest] = text.split("~");
     const hidden = colorText.startsWith("!");
@@ -102,9 +111,11 @@ export function decodeDoc(params: URLSearchParams): Doc {
     const color = `#${hex.toLowerCase()}`;
     if (i === LINE) {
       if (rest.length > 0) fail("line");
-      return { color, hidden, nodes: ends(), links: [] };
+      return { color, hidden, nodes: anchors(), links: [] };
     }
-    const shape = parseShape(rest.join("~"), ruleParam(i), count, ends());
+    if (rest.length !== 2 && rest.length !== 3) fail(ruleParam(i));
+    const ends = rest.length === 3 ? parseEnds(rest[0], ruleParam(i)) : anchors();
+    const shape = parseShape(rest.slice(-2).join("~"), ruleParam(i), count, ends);
     return { color, hidden, ...shape };
   });
   const lines = params.get("lines");

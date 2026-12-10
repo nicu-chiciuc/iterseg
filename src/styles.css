@@ -261,6 +261,15 @@ button {
   justify-content: center;
 }
 
+/* On a phone the toolbar is full, so the seed button floats over the canvas's corner. */
+.seed-float[data-slot] {
+  position: fixed;
+  right: 8px;
+  background: var(--ui-background);
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-shadow);
+}
+
 .focus-tag {
   position: fixed;
   gap: 8px;

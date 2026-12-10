@@ -1,4 +1,4 @@
-import { BACKGROUNDS, LINE, type Camera, type Doc, type Focus } from "./model";
+import { BACKGROUNDS, LINE, unitNodes, type Camera, type Doc, type Focus, type Node } from "./model";
 
 /** Receives every segment that is drawn, in device pixels. */
 export type Sink = (x1: number, y1: number, x2: number, y2: number, rule: number, length: number) => void;
@@ -30,12 +30,13 @@ const unit = (h: number, k: number) => mix(h, k) / 4294967296;
  * bounds[rule][level]: how far, in segment lengths, anything drawn from a segment of that rule
  * can reach from the segment's midpoint, with that many replacements left.
  */
-function reach(doc: Doc, depth: number): Float64Array[] {
+function reach(doc: Doc, units: Node[][], depth: number): Float64Array[] {
   const rules = doc.rules;
   const table = rules.map(() => new Float64Array(depth + 1).fill(0.5));
   for (let level = 1; level <= depth; level++) {
     for (let k = 1; k < rules.length; k++) {
-      const { nodes, links } = rules[k];
+      const { links } = rules[k];
+      const nodes = units[k];
       let best = 0.5;
       for (const link of links) {
         const a = nodes[link.from];
@@ -56,6 +57,8 @@ export class Expansion {
   private stack = new Float64Array(FIELDS * 256);
   private top = 0;
   private reach: Float64Array[];
+  /** Each rule's points with its start at (0, 0) and its end at (1, 0). */
+  private units: Node[][];
   private scratch = new Float64Array(64);
   segments = 0;
 
@@ -64,7 +67,8 @@ export class Expansion {
     focus: Focus,
     private frame: Frame,
   ) {
-    this.reach = reach(doc, doc.depth);
+    this.units = doc.rules.map((r) => unitNodes(r.nodes));
+    this.reach = reach(doc, this.units, doc.depth);
     const seed = mix(doc.seed >>> 0, 0x1fe7);
     if (focus === "start") {
       const { nodes, links } = doc.start;
@@ -75,7 +79,8 @@ export class Expansion {
         this.push(a.x, a.y, b.x, b.y, l.rule, doc.depth, l.mirror ? -1 : 1, mix(seed, i));
       }
     } else {
-      this.push(0, 0, 1, 0, focus, doc.depth, 1, seed);
+      const [a, b] = doc.rules[focus].nodes;
+      this.push(a.x, a.y, b.x, b.y, focus, doc.depth, 1, seed);
     }
   }
 
@@ -144,7 +149,8 @@ export class Expansion {
         continue;
       }
 
-      const { nodes, links } = target;
+      const { links } = target;
+      const nodes = this.units[rule];
       if (this.scratch.length < nodes.length * 2) this.scratch = new Float64Array(nodes.length * 2);
       const p = this.scratch;
       const worldLength = length / scale;
