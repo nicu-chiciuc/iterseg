@@ -124,7 +124,12 @@ export class Expansion {
 
       const dx = x2 - x1;
       const dy = y2 - y1;
-      const length = Math.hypot(dx, dy) * scale;
+      // Math.hypot is slow in this loop. Dividing by the larger side first keeps the squares from
+      // overflowing or vanishing, which is what hypot guards against.
+      const ax = Math.abs(dx);
+      const ay = Math.abs(dy);
+      const big = ax > ay ? ax : ay;
+      const length = big === 0 ? 0 : big * Math.sqrt((dx / big) * (dx / big) + (dy / big) * (dy / big)) * scale;
 
       if (cull) {
         const r = length * this.reach[rule][level];
