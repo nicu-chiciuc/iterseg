@@ -52,6 +52,16 @@ export function App() {
   const [dragging, setDragging] = createSignal(false);
   const [focus, setFocus] = createSignal<Focus>("start");
   const [camera, setCamera] = createSignal<Camera>({ x: 0, y: 0, scale: 300 });
+  // While a pan, zoom or pinch goes on, drawings are coarse, so each one finishes within a frame;
+  // the full drawing follows once the view has been still for a moment.
+  const [gesturing, setGesturing] = createSignal(false);
+  let gestureEnd: ReturnType<typeof setTimeout> | undefined;
+  const moveCamera = (next: Camera) => {
+    setCamera(next);
+    setGesturing(true);
+    clearTimeout(gestureEnd);
+    gestureEnd = setTimeout(() => setGesturing(false), 100);
+  };
   const [size, setSize] = createSignal({ width: window.innerWidth, height: window.innerHeight });
   const [narrow, setNarrow] = createSignal(window.matchMedia(NARROW).matches);
   const [leftOpen, setLeftOpen] = createSignal(true);
@@ -201,7 +211,7 @@ export function App() {
       focus: focus(),
       camera: camera(),
       size: size(),
-      draft: dragging(),
+      draft: dragging() || gesturing(),
     }),
     ({ r, ready, doc, focus, camera, size, draft }) => {
       if (!r || !ready) return;
@@ -371,7 +381,7 @@ export function App() {
           selection={selection()}
           linkRule={linkRule()}
           onSelect={setSelection}
-          onCamera={setCamera}
+          onCamera={moveCamera}
           onLive={live}
           onEnd={end}
           onCommit={commit}
