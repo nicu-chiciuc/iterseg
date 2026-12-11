@@ -595,7 +595,7 @@ export function App3() {
                 <Show when={sheetTab() === "rules"} fallback={settingsPanel()}>
                   {rulesPanel()}
                 </Show>
-                <Attribution other={[{ href: "/", label: "2D version" }]} />
+                <Attribution other={[{ href: "/", label: "2D version" }, { href: "/lab/", label: "Shader lab" }]} />
               </div>
             </DrawerContent>
           </Drawer>
@@ -615,7 +615,7 @@ export function App3() {
               <span class="panel-title">Settings</span>
             </div>
             {settingsPanel()}
-            <Attribution other={[{ href: "/", label: "2D version" }]} />
+            <Attribution other={[{ href: "/", label: "2D version" }, { href: "/lab/", label: "Shader lab" }]} />
           </aside>
         </Show>
       </Show>

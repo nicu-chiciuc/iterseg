@@ -32,6 +32,14 @@ down to a depth or until segments get shorter than a few pixels.
   A depth pass darkens recesses and lets you double-click a visible surface to zoom to it.
   Each segment is shaded independently. There is no blending of the distance fields at joints.
   Run `bun test tests/detail.test.ts` to compare both expansion paths and check zoom and sharing.
+- **Shader lab** at `/lab/` draws a full-screen WebGL 2 triangle. The Jerusalem formula skips
+  rectangular voids by ray intersection. The other studies use distance estimates for
+  repeated folds. Each camera input starts a new image immediately. Eight more samples
+  antialias the same view. The lab trades arbitrary rules for a small set of formulas.
+  Jerusalem can open as twenty editable links in the 3D editor.
+  The approach draws on [Fragmentarium](https://syntopia.github.io/Fragmentarium/usage.html)
+  and [Tom Lowe's Mandelbox](https://mathworld.wolfram.com/Mandelbox.html).
+  Run `bun test tests/lab.test.ts` to check the cube construction, camera and links.
 - `public/2014/` is the 2014 version in CoffeeScript, served as it was at `/2014/`.
 
 ```sh

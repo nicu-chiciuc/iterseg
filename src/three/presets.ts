@@ -114,10 +114,18 @@ const thirds = [0, 1 / 3, 2 / 3];
 const third = (x: number, y: number, z: number): { c: C; middle: number } => ({ c: [x, y, z, 1 / 3], middle: [x, y, z].filter((v) => v === 1 / 3).length });
 const grid3 = thirds.flatMap((x) => thirds.flatMap((y) => thirds.map((z) => third(x, y, z))));
 const corner3 = (c: C) => c.slice(0, 3).every((v) => v !== 1 / 3);
-const ja = Math.SQRT2 - 1;
-const jb = ja * ja;
-const ends = [0, 1 - ja];
-const sides = [0, 1 - jb];
+/** Eight corner cubes and twelve edge cubes. The shader lab uses the same
+ * opening parameter and can hand the rule back to the free-form editor. */
+export function jerusalem(gap = (Math.SQRT2 - 1) ** 2): Doc3 {
+  const corner = (1 - gap) / 2;
+  const ends = [0, 1 - corner];
+  const sides = [0, 1 - gap];
+  const children: C[] = [
+    ...ends.flatMap(x => ends.flatMap(y => ends.map((z): C => [x, y, z, corner]))),
+    ...sides.flatMap(p => sides.flatMap((q): C[] => [[corner, p, q, gap], [p, corner, q, gap], [p, q, corner, gap]])),
+  ];
+  return { ...base, depth: 5, look: cubeLook, start: unitCube, rules: [line(), cubes(1, children)] };
+}
 
 const sections: Section3[] = [
   {
@@ -131,19 +139,7 @@ const sections: Section3[] = [
       {
         name: "Jerusalem cube",
         source: "Baird, 2011: corner cubes √2−1, edge cubes (√2−1)²",
-        doc: {
-          ...base,
-          depth: 5,
-          look: cubeLook,
-          start: unitCube,
-          rules: [
-            line(),
-            cubes(1, [
-              ...ends.flatMap((x) => ends.flatMap((y) => ends.map((z): C => [x, y, z, ja]))),
-              ...sides.flatMap((p) => sides.flatMap((q): C[] => [[ja, p, q, jb], [p, ja, q, jb], [p, q, ja, jb]])),
-            ]),
-          ],
-        },
+        doc: jerusalem(),
       },
       {
         name: "Mosely snowflake",
