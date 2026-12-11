@@ -173,6 +173,15 @@ export function SettingsPanel3(props: Settings3Props) {
           onChange={(kind) => props.onCommit({ ...props.doc, look: { ...props.doc.look, kind } })}
         />
         <Show when={props.doc.look.kind === "box"}>
+          <Choice
+            label="Box position"
+            value={props.doc.look.place}
+            options={[
+              { value: "center", label: "Centred" },
+              { value: "corner", label: "Corner" },
+            ]}
+            onChange={(place) => props.onCommit({ ...props.doc, look: { ...props.doc.look, place } })}
+          />
           <Range
             label="Box height"
             value={props.doc.look.height}

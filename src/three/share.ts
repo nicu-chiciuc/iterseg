@@ -13,7 +13,8 @@ import type { View } from "./viewport";
 // A point is `x,y,z` or `x,y,z,wobble`. A link is `from,to,rule`, then `m` when it is mirrored and
 // `t` and degrees when it is twisted. A rule's start and end are left out when they sit at
 // (0, 0, 0) and (1, 0, 0); otherwise they come first, as `color~start;end~points~links`. `v` is the
-// view: the point the camera looks at, then the camera. `look` is `line`, or `box,height,depth`.
+// view: the point the camera looks at, then the camera. `look` is `line`, or `box,height,depth` for boxes around
+// each segment, or `cube,height,depth` for boxes with the segment on an edge.
 
 const num = (n: number) => String(Number(n.toFixed(5)));
 
@@ -29,7 +30,7 @@ export function encodeDoc3(doc: Doc3): string {
     ["alpha", num(doc.opacity)],
     ["bg", doc.background],
     ["seed", String(doc.seed)],
-    ["look", doc.look.kind === "line" ? "line" : `box,${num(doc.look.height)},${num(doc.look.depth)}`],
+    ["look", doc.look.kind === "line" ? "line" : `${doc.look.place === "corner" ? "cube" : "box"},${num(doc.look.height)},${num(doc.look.depth)}`],
     ["start", `${pointsText(doc.start.nodes)}~${linksText(doc.start.links)}`],
   ];
   doc.rules.forEach((r, i) => {
@@ -121,8 +122,13 @@ export function decodeDoc3(params: URLSearchParams): Doc3 {
   const lookParts = lookText.split(",");
   let look: Doc3["look"];
   if (lookText === "line") look = { ...LINE_LOOK };
-  else if (lookParts[0] === "box" && lookParts.length === 3)
-    look = { kind: "box", height: number(lookParts[1], "look", 0, 4), depth: number(lookParts[2], "look", 0, 4) };
+  else if ((lookParts[0] === "box" || lookParts[0] === "cube") && lookParts.length === 3)
+    look = {
+      kind: "box",
+      place: lookParts[0] === "cube" ? "corner" : "center",
+      height: number(lookParts[1], "look", 0, 4),
+      depth: number(lookParts[2], "look", 0, 4),
+    };
   else fail("look");
   return {
     depth: number(params.get("depth"), "depth", 0, MAX_DEPTH),

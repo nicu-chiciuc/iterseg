@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
-import { linkUp } from "./engine";
+import { linkUp, linkUpInRule } from "./engine";
 import { ANCHORS, LINE, shapeOf, withShape, type Doc3, type Focus, type Node3, type Shape3 } from "./model";
 import { STEP, type Viewport } from "./viewport";
 
@@ -35,9 +35,21 @@ type Drag =
 
 const SIDES: ("height" | "depth")[] = ["height", "depth"];
 
-/** Where the Line's box handles sit, in its own frame: on the top face, and on the near side face. */
-const handleAt = (side: "height" | "depth", look: Doc3["look"]): [number, number, number] =>
-  side === "height" ? [0.5, -look.height / 2, 0] : [0.5, 0, -look.depth / 2];
+/**
+ * The way a handle of the Line's box moves, in its own frame, and how far along it the handle is
+ * per unit of size: a centred box grows both ways, so its face moves half as far; a corner box
+ * grows from the segment out along +y and +z.
+ */
+const handleAxis = (side: "height" | "depth", look: Doc3["look"]): { axis: [number, number, number]; per: number } => {
+  const corner = look.place === "corner";
+  if (side === "height") return { axis: corner ? [0, 1, 0] : [0, -1, 0], per: corner ? 1 : 0.5 };
+  return { axis: corner ? [0, 0, 1] : [0, 0, -1], per: corner ? 1 : 0.5 };
+};
+const handleAt = (side: "height" | "depth", look: Doc3["look"]): [number, number, number] => {
+  const { axis, per } = handleAxis(side, look);
+  const size = side === "height" ? look.height : look.depth;
+  return [0.5 + axis[0] * size * per, axis[1] * size * per, axis[2] * size * per];
+};
 
 const snapTo = (v: number) => Math.round(v / STEP) * STEP;
 
@@ -148,14 +160,14 @@ export function Editor3(props: Props) {
       // axis as it looks on screen.
       const look = props.doc.look;
       const origin = project({ x: 0.5, y: 0, z: 0 });
-      const axis: [number, number, number] = drag.side === "height" ? [0, -1, 0] : [0, 0, -1];
+      const { axis, per } = handleAxis(drag.side, look);
       const unitEnd = project({ x: 0.5 + axis[0], y: axis[1], z: axis[2] });
       const ax = unitEnd.x - origin.x;
       const ay = unitEnd.y - origin.y;
       const perUnit = ax * ax + ay * ay;
       if (perUnit < 4) return;
       const along = ((p.x - origin.x) * ax + (p.y - origin.y) * ay) / perUnit;
-      const size = Math.min(1, Math.max(0, Math.round(along * 2 * 100) / 100));
+      const size = Math.min(1, Math.max(0, Math.round((along / per) * 100) / 100));
       drag.moved = true;
       props.onLive({ ...props.doc, look: { ...look, [drag.side]: size } });
       return;
@@ -279,7 +291,7 @@ export function Editor3(props: Props) {
       const pa = project(a);
       const pb = project(b);
       // A tick from the middle towards the link's up side, which mirror and twist turn.
-      const up = linkUp(a, b, l);
+      const up = isRule() ? linkUpInRule(list, l) : linkUp(a, b, l);
       const side = l.mirror ? -1 : 1;
       const size = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) * 0.12;
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
@@ -287,6 +299,52 @@ export function Editor3(props: Props) {
       const tip = project({ x: mid.x + up[0] * size * side, y: mid.y + up[1] * size * side, z: mid.z + up[2] * size * side });
       return { a: pa, b: pb, m: pm, tip, visible: pa.visible && pb.visible, color: props.doc.rules[l.rule]?.color ?? "#888" };
     });
+  });
+
+  // In a drawing of boxes, each link shows the box its rule will fill: the frame it hands on. On a
+  // rule, every link and the rule's own input box; on the start shape, only the picked link.
+  const frames = createMemo(() => {
+    const look = props.doc.look;
+    if (look.kind !== "box" || isLine()) return [];
+    const { nodes: list, links } = shape();
+    const low = look.place === "corner" ? 0 : -0.5;
+    const outline = (a: Node3, x: [number, number, number], up: [number, number, number], flip: number) => {
+      const size = Math.hypot(x[0], x[1], x[2]);
+      if (size === 0) return "";
+      const h = look.height * size * flip;
+      const d = look.depth;
+      const side = [x[1] * up[2] - x[2] * up[1], x[2] * up[0] - x[0] * up[2], x[0] * up[1] - x[1] * up[0]];
+      const corner = (i: number, j: number, k: number) =>
+        project({
+          x: a.x + i * x[0] + (j + low) * up[0] * h + (k + low) * side[0] * d,
+          y: a.y + i * x[1] + (j + low) * up[1] * h + (k + low) * side[1] * d,
+          z: a.z + i * x[2] + (j + low) * up[2] * h + (k + low) * side[2] * d,
+        });
+      const c = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => corner(n & 1, (n >> 1) & 1, (n >> 2) & 1));
+      const edges = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+      return edges.map(([p, q]) => `M${c[p].x.toFixed(1)} ${c[p].y.toFixed(1)}L${c[q].x.toFixed(1)} ${c[q].y.toFixed(1)}`).join("");
+    };
+    const sel = props.selection;
+    const out = links.flatMap((l, i) => {
+      if (!isRule() && !(sel?.kind === "link" && sel.index === i)) return [];
+      const a = list[l.from];
+      const b = list[l.to];
+      const up = isRule() ? linkUpInRule(list, l) : linkUp(a, b, l);
+      return [{ d: outline(a, [b.x - a.x, b.y - a.y, b.z - a.z], up, l.mirror ? -1 : 1), color: props.doc.rules[l.rule]?.color ?? "#888", own: false }];
+    });
+    if (isRule()) {
+      const [s, e] = list;
+      const x: [number, number, number] = [e.x - s.x, e.y - s.y, e.z - s.z];
+      const size = Math.hypot(x[0], x[1], x[2]);
+      // The rule's own box: its frame's up is the start's default, as the drawing has it.
+      const up: [number, number, number] = size === 0 ? [0, 1, 0] : (() => {
+        const side: [number, number, number] = [-x[1], x[0], 0];
+        const l = Math.hypot(side[0], side[1]);
+        return l > 1e-9 ? [side[0] / l, side[1] / l, 0] : [0, 1, 0];
+      })();
+      out.push({ d: outline(s, x, up, 1), color: "var(--fg)", own: true });
+    }
+    return out;
   });
 
   const handles = createMemo(() => {
@@ -320,6 +378,7 @@ export function Editor3(props: Props) {
       data-mode={props.mode}
       data-focus={isRule() ? "rule" : "start"}
     >
+      <For each={frames()}>{(f) => <path class={["frame", { own: f.own }]} d={f.d} style={{ "--link": f.color }} />}</For>
       <Show when={baseline()}>
         {(line) => <line class="baseline3" x1={line().a.x} y1={line().a.y} x2={line().b.x} y2={line().b.y} />}
       </Show>

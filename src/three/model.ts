@@ -16,9 +16,11 @@ export type Shape3 = { nodes: Node3[]; links: Link3[] };
 /**
  * How each drawn segment looks. A segment is the edge of a small frame that the rules move, turn
  * and scale; a box shows that frame: as long as the segment, `height` along its up direction and
- * `depth` across, both in lengths of the segment. A depth of 0 is a flat strip.
+ * `depth` across, both in lengths of the segment. A depth of 0 is a flat strip. `center` puts the
+ * segment through the middle of the box; `corner` puts it on an edge, so a box of height and depth
+ * 1 is the frame's whole cube, with the segment's start at one corner.
  */
-export type Look = { kind: "line" | "box"; height: number; depth: number };
+export type Look = { kind: "line" | "box"; height: number; depth: number; place: "center" | "corner" };
 
 export type Doc3 = {
   seed: number;
@@ -41,7 +43,7 @@ export const MAX_WOBBLE = 2;
 export const BUDGETS = [50_000, 200_000, 500_000, 1_000_000, 2_000_000] as const;
 /** Boxes cost much more than lines to draw, so a drawing of boxes stops at this many. */
 export const BOX_BUDGET = 300_000;
-export const LINE_LOOK: Look = { kind: "line", height: 0.1, depth: 0.1 };
+export const LINE_LOOK: Look = { kind: "line", height: 0.1, depth: 0.1, place: "center" };
 
 export const BACKGROUNDS = { dark: "#0d0d0f", light: "#ffffff" } as const;
 

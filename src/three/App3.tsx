@@ -12,7 +12,6 @@ import { build, extent, type Built } from "./engine";
 import {
   ANCHORS,
   BACKGROUNDS,
-  BOX_BUDGET,
   LINE,
   MAX_WOBBLE,
   newRule,
@@ -29,7 +28,8 @@ import {
 import { RulesPanel3, SettingsPanel3 } from "./Panels3";
 import { PRESETS3, type Preset3 } from "./presets";
 import { decodeDoc3, decodeView, encodeDoc3, encodeView, hasDoc3 } from "./share";
-import { Viewport, type Axis, type View } from "./viewport";
+import { BOX_THINNEST, budgetOf, smallestOf } from "./sizes";
+import { Viewport, visualBox, type Axis, type View } from "./viewport";
 
 const PANEL = 272;
 const TOOLBAR = 60;
@@ -39,16 +39,6 @@ const NARROW = "(max-width: 760px)";
 const DRAFT = 100_000;
 
 const focusKey = (focus: Focus) => String(focus);
-/** How many segments a drawing may have: boxes cost more to draw than lines. */
-const budgetOf = (doc: Doc3) => (doc.look.kind === "box" ? Math.min(doc.budget, BOX_BUDGET) : doc.budget);
-/**
- * Boxes as small as a pixel cannot be seen, so in a drawing of boxes a segment shorter than this
- * part of the whole is drawn, not replaced. Lines stay visible however short, so they go on.
- */
-const BOX_SMALLEST = 1 / 160;
-/** And a box is never thinner than this part of the whole, so a fine curve reads as a wire. */
-const BOX_THINNEST = 1 / 300;
-const smallestOf = (doc: Doc3, focus: Focus) => (doc.look.kind === "box" ? extent(doc, focus) * BOX_SMALLEST : 0);
 
 /** Looking straight along an axis: front shows the 2D view, x to the right and y down. */
 const VIEWS: { axis: Axis; label: string }[] = [
@@ -141,9 +131,9 @@ export function App3() {
   // The viewport is passed in at the start: a signal set in the same moment still reads as before.
   const fitTo = (f: Focus, d: Doc3 = doc(), turn = false, v: Viewport | null = viewport()) => {
     if (!v) return;
-    const result = build(d, f, 20_000);
+    const result = build(d, f, 20_000, smallestOf(d, f) * 2);
+    const box = visualBox(result, d.look, extent(d, f) * BOX_THINNEST);
     if (turn) {
-      const box = result.box;
       // The Line is always seen from the side, so both handles of its box can be dragged.
       const deep =
         f === LINE || (box ? box.max[2] - box.min[2] > 0.02 * Math.max(box.max[0] - box.min[0], box.max[1] - box.min[1]) : false);
@@ -152,7 +142,7 @@ export function App3() {
       const dir: [number, number, number] = deep ? [0.45, -0.38, -0.81] : [0, 0, -1];
       v.camera.position.set(t.x + dir[0], t.y + dir[1], t.z + dir[2]);
     }
-    v.fit(result.box);
+    v.fit(box);
   };
 
   function changeFocus(next: Focus, d: Doc3 = doc()) {

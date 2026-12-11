@@ -14,6 +14,8 @@ export type Built = {
   rules: Uint8Array;
   /** The up direction of each segment, which turns a box or a plane drawn along it. */
   ups: Float32Array;
+  /** -1 for a mirrored segment, whose frame has up on the other side; otherwise 1. */
+  flips: Int8Array;
   segments: number;
   /** The depth drawn: the doc's depth, or less to stay under the segment budget. */
   depth: number;
@@ -68,6 +70,26 @@ export function linkUp(from: Node3, to: Node3, link: Link3): V {
   const d: V = [to.x - from.x, to.y - from.y, to.z - from.z];
   if (length(d) === 0) return [0, 1, 0];
   return turn(defaultUp(d), normal(d), link.twist);
+}
+
+/**
+ * A link's up direction in its rule's own coordinates, as the drawing turns it: worked out in the
+ * frame where the rule's start is at the origin and its end at (1, 0, 0), then turned back.
+ */
+export function linkUpInRule(nodes: Node3[], link: Link3): V {
+  const [s, e] = nodes;
+  const d: V = [e.x - s.x, e.y - s.y, e.z - s.z];
+  const size = length(d);
+  if (size === 0) return linkUp(nodes[link.from], nodes[link.to], link);
+  const x = normal(d);
+  const y = defaultUp(x);
+  const z = cross(x, y);
+  const local = (n: Node3): Node3 => {
+    const p: V = [n.x - s.x, n.y - s.y, n.z - s.z];
+    return { x: dot(p, x), y: dot(p, y), z: dot(p, z), wobble: 0 };
+  };
+  const u = linkUp(local(nodes[link.from]), local(nodes[link.to]), link);
+  return [u[0] * x[0] + u[1] * y[0] + u[2] * z[0], u[0] * x[1] + u[1] * y[1] + u[2] * z[1], u[0] * x[2] + u[1] * y[2] + u[2] * z[2]];
 }
 
 type Unit = { nodes: Float64Array; wobble: Float64Array; ups: Float64Array };
@@ -175,6 +197,7 @@ export function build(doc: Doc3, focus: Focus, budget: number, smallest = 0): Bu
   const positions = new Float32Array(Math.max(1, most) * 6);
   const ruleOf = new Uint8Array(Math.max(1, most) * 2);
   const upOf = new Float32Array(Math.max(1, most) * 3);
+  const flipOf = new Int8Array(Math.max(1, most));
   const units = doc.rules.map((r) => unitRule(r.nodes, r.links));
   const min: V = [Infinity, Infinity, Infinity];
   const max: V = [-Infinity, -Infinity, -Infinity];
@@ -244,6 +267,7 @@ export function build(doc: Doc3, focus: Focus, budget: number, smallest = 0): Bu
         upOf[segments * 3] = ux;
         upOf[segments * 3 + 1] = uy;
         upOf[segments * 3 + 2] = uz;
+        flipOf[segments] = flip;
         segments++;
         if (x1 < min[0]) min[0] = x1;
         if (y1 < min[1]) min[1] = y1;
@@ -334,6 +358,7 @@ export function build(doc: Doc3, focus: Focus, budget: number, smallest = 0): Bu
     positions,
     rules: ruleOf,
     ups: upOf,
+    flips: flipOf,
     segments,
     depth,
     box: segments > 0 ? { min, max } : null,

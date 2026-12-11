@@ -20,6 +20,9 @@ down to a depth or until segments get shorter than a few pixels.
   also carries an up direction, so a rule knows how to turn around it; links have a twist. A flat
   rule draws what the 2D engine draws, segment for segment. Depth stops early to stay under a
   segment budget, and the drawing is built once per change, so turning the view costs nothing.
+  A segment can be drawn as a box showing its frame. With the box on a corner, each rule is an
+  iterated function system of cubes: the input cube, and smaller cubes its links hand on, as in
+  the Menger sponge, the Jerusalem cube or the Pythagoras tree.
 - `public/2014/` is the 2014 version in CoffeeScript, served as it was at `/2014/`.
 
 ```sh

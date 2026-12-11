@@ -152,3 +152,17 @@
   stroke: var(--bg);
   stroke-width: 3;
 }
+
+/* The box each link hands on, and the rule's own box, as outlines. */
+.frame {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 1.5;
+  stroke-opacity: 0.75;
+  pointer-events: none;
+}
+
+.frame.own {
+  stroke-dasharray: 4 4;
+  stroke-opacity: 0.5;
+}

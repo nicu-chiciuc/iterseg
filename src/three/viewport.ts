@@ -33,6 +33,162 @@ export const STEP = 1 / 12;
 
 const AXES: Record<Axis, [number, number, number]> = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 
+/** Unit boxes from x = 0 to 1, which each segment's frame stretches: around the x axis, or beside it. */
+const CENTERED = new BoxGeometry(1, 1, 1).translate(0.5, 0, 0);
+const CORNER = new BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5);
+const BOX_MATERIAL = new MeshLambertMaterial({ side: DoubleSide, fog: true });
+
+/**
+ * One box per segment: its frame is the segment, its up direction scaled by `height` (turned over
+ * for a mirrored segment), and the third side scaled by `depth`, all as long as the segment. A box
+ * is never thinner than `thinnest`, so the smallest segments still show.
+ */
+export function boxMesh(built: Built, palette: Color[], look: Look, thinnest: number): InstancedMesh {
+  const count = built.segments;
+  const mesh = new InstancedMesh(look.place === "corner" ? CORNER : CENTERED, BOX_MATERIAL, count);
+  mesh.frustumCulled = false;
+  const m = new Matrix4();
+  const e = m.elements;
+  const p = built.positions;
+  const u = built.ups;
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const x1 = p[i * 6], y1 = p[i * 6 + 1], z1 = p[i * 6 + 2];
+    const dx = p[i * 6 + 3] - x1, dy = p[i * 6 + 4] - y1, dz = p[i * 6 + 5] - z1;
+    const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const ux = u[i * 3], uy = u[i * 3 + 1], uz = u[i * 3 + 2];
+    // Across the segment, in world units; the side vector below is as long as the segment.
+    const h = (look.height > 0 ? Math.max(look.height * length, thinnest) : 0) * built.flips[i];
+    // A flat strip still needs a little depth, or its faces have no direction to be lit from.
+    const depth = (look.depth > 0 ? Math.max(look.depth * length, thinnest) : length * 0.002) / length;
+    // The side is the segment's direction crossed with up, as long as the segment.
+    const sx = dy * uz - dz * uy, sy = dz * ux - dx * uz, sz = dx * uy - dy * ux;
+    e[0] = dx; e[1] = dy; e[2] = dz; e[3] = 0;
+    e[4] = ux * h; e[5] = uy * h; e[6] = uz * h; e[7] = 0;
+    e[8] = sx * depth; e[9] = sy * depth; e[10] = sz * depth; e[11] = 0;
+    e[12] = x1; e[13] = y1; e[14] = z1; e[15] = 1;
+    mesh.setMatrixAt(i, m);
+    const c = palette[built.rules[i * 2]] ?? palette[0];
+    colors[i * 3] = c.r;
+    colors[i * 3 + 1] = c.g;
+    colors[i * 3 + 2] = c.b;
+  }
+  mesh.instanceColor = new InstancedBufferAttribute(colors, 3);
+  mesh.instanceMatrix.needsUpdate = true;
+  return mesh;
+}
+
+/** The box around what a drawing shows: its segments, and the boxes drawn along them. */
+export function visualBox(built: Built, look: Look, thinnest: number): Box | null {
+  if (!built.box || look.kind === "line") return built.box;
+  const min: [number, number, number] = [...built.box.min];
+  const max: [number, number, number] = [...built.box.max];
+  const p = built.positions;
+  const u = built.ups;
+  const low = look.place === "corner" ? 0 : -0.5;
+  for (let i = 0; i < built.segments; i++) {
+    const x1 = p[i * 6], y1 = p[i * 6 + 1], z1 = p[i * 6 + 2];
+    const dx = p[i * 6 + 3] - x1, dy = p[i * 6 + 4] - y1, dz = p[i * 6 + 5] - z1;
+    const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (length === 0) continue;
+    const ux = u[i * 3], uy = u[i * 3 + 1], uz = u[i * 3 + 2];
+    const h = Math.max(look.height * length, look.height > 0 ? thinnest : 0) * built.flips[i];
+    const d = Math.max(look.depth * length, look.depth > 0 ? thinnest : 0) / length;
+    const sx = (dy * uz - dz * uy) * d, sy = (dz * ux - dx * uz) * d, sz = (dx * uy - dy * ux) * d;
+    for (let k = 0; k < 8; k++) {
+      const a = k & 1, b = ((k >> 1) & 1) + low, c = ((k >> 2) & 1) + low;
+      const x = x1 + a * dx + b * ux * h + c * sx;
+      const y = y1 + a * dy + b * uy * h + c * sy;
+      const z = z1 + a * dz + b * uz * h + c * sz;
+      if (x < min[0]) min[0] = x;
+      if (y < min[1]) min[1] = y;
+      if (z < min[2]) min[2] = z;
+      if (x > max[0]) max[0] = x;
+      if (y > max[1]) max[1] = y;
+      if (z > max[2]) max[2] = z;
+    }
+  }
+  return { min, max };
+}
+
+/** Lines for a drawing, two points per segment, each in its rule's colour. */
+function lineGeometry(built: Built, palette: Color[]): BufferGeometry {
+  const geometry = new BufferGeometry();
+  const points = built.segments * 2;
+  geometry.setAttribute("position", new BufferAttribute(built.positions.subarray(0, points * 3), 3));
+  const rgb = new Uint8Array(points * 3);
+  for (let i = 0; i < points; i++) {
+    const c = palette[built.rules[i]] ?? palette[0];
+    rgb[i * 3] = Math.round(c.r * 255);
+    rgb[i * 3 + 1] = Math.round(c.g * 255);
+    rgb[i * 3 + 2] = Math.round(c.b * 255);
+  }
+  geometry.setAttribute("color", new BufferAttribute(rgb, 3, true));
+  return geometry;
+}
+
+/** The lights of every 3D picture: soft light from above, and one at the camera. */
+function light(scene: Scene, camera: PerspectiveCamera) {
+  scene.add(new HemisphereLight(0xffffff, 0x8a8a8a, 1.6));
+  const headlight = new DirectionalLight(0xffffff, 1.4);
+  headlight.position.set(0.3, -0.6, -1);
+  camera.add(headlight);
+  scene.add(camera);
+}
+
+/**
+ * Small pictures for the panels, all drawn by one WebGL context off screen and copied out, so
+ * they look like the main view without a context each.
+ */
+class ThumbRenderer {
+  private canvas = document.createElement("canvas");
+  private renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, preserveDrawingBuffer: true });
+  private camera = new PerspectiveCamera(35, 1, 0.001, 1000);
+  private scene = new Scene();
+
+  constructor() {
+    this.camera.up.set(0, -1, 0);
+    light(this.scene, this.camera);
+  }
+
+  draw(target: HTMLCanvasElement, built: Built, colors: string[], look: Look, thinnest: number, background: string) {
+    const ctx = target.getContext("2d");
+    if (!ctx) return;
+    const palette = colors.map((c) => new Color(c));
+    this.renderer.setSize(target.width, target.height, false);
+    this.scene.background = new Color(background);
+    const object =
+      look.kind === "box" && built.segments > 0
+        ? boxMesh(built, palette, look, thinnest)
+        : new LineSegments(lineGeometry(built, palette), new LineBasicMaterial({ vertexColors: true }));
+    object.frustumCulled = false;
+    this.scene.add(object);
+    const box = visualBox(built, look, thinnest);
+    const min = box?.min ?? [-1, -1, -1];
+    const max = box?.max ?? [1, 1, 1];
+    const center = new Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
+    const radius = Math.max(1e-6, new Vector3(max[0] - min[0], max[1] - min[1], max[2] - min[2]).length() / 2);
+    this.camera.aspect = target.width / Math.max(1, target.height);
+    const fov = (this.camera.fov * Math.PI) / 180;
+    const distance = Math.max(radius / Math.sin(fov / 2), radius / Math.sin(Math.atan(Math.tan(fov / 2) * this.camera.aspect))) * 1.05;
+    const flat = box ? max[2] - min[2] < 0.02 * Math.max(max[0] - min[0], max[1] - min[1]) : true;
+    const dir = flat ? new Vector3(0, 0, -1) : new Vector3(0.45, -0.38, -0.81).normalize();
+    this.camera.position.copy(center).addScaledVector(dir, distance);
+    this.camera.near = distance / 1000;
+    this.camera.far = distance * 100;
+    this.camera.lookAt(center);
+    this.camera.updateProjectionMatrix();
+    this.renderer.render(this.scene, this.camera);
+    ctx.drawImage(this.canvas, 0, 0, target.width, target.height);
+    this.scene.remove(object);
+    if (object instanceof InstancedMesh) object.dispose();
+    else object.geometry.dispose();
+  }
+}
+
+let thumbs: ThumbRenderer | null = null;
+export const thumbRenderer = () => (thumbs ??= new ThumbRenderer());
+
 /** The three.js side of the page: the camera, its controls, and the drawing as one set of lines. */
 export class Viewport {
   readonly renderer: WebGLRenderer;
@@ -46,9 +202,6 @@ export class Viewport {
   private majorMaterial = new LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, fog: false, depthWrite: false });
   private major: LineSegments;
   private axes: LineSegments;
-  /** A unit box from x = 0 to 1, centred on the x axis, which each segment's frame stretches. */
-  private boxGeometry = new BoxGeometry(1, 1, 1).translate(0.5, 0, 0);
-  private boxMaterial = new MeshLambertMaterial({ side: DoubleSide, fog: true });
   private boxes: InstancedMesh | null = null;
   private radius = 1;
   private frame = 0;
@@ -81,12 +234,7 @@ export class Viewport {
     this.axes = new LineSegments(axes, new LineBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.8 }));
     this.scene.add(this.axes);
 
-    // Soft light from above, and a light at the camera, so faces read from every side.
-    this.scene.add(new HemisphereLight(0xffffff, 0x8a8a8a, 1.6));
-    const headlight = new DirectionalLight(0xffffff, 1.4);
-    headlight.position.set(0.3, -0.6, -1);
-    this.camera.add(headlight);
-    this.scene.add(this.camera);
+    light(this.scene, this.camera);
   }
 
   resize(width: number, height: number) {
@@ -123,26 +271,11 @@ export class Viewport {
     const palette = colors.map((c) => new Color(c));
     this.setBoxes(look.kind === "box" ? built : null, palette, look, thinnest);
     this.lines.visible = look.kind === "line";
-    const geometry = new BufferGeometry();
-    const points = built.segments * 2;
-    geometry.setAttribute("position", new BufferAttribute(built.positions.subarray(0, points * 3), 3));
-    const rgb = new Uint8Array(points * 3);
-    for (let i = 0; i < points; i++) {
-      const c = palette[built.rules[i]] ?? palette[0];
-      rgb[i * 3] = Math.round(c.r * 255);
-      rgb[i * 3 + 1] = Math.round(c.g * 255);
-      rgb[i * 3 + 2] = Math.round(c.b * 255);
-    }
-    geometry.setAttribute("color", new BufferAttribute(rgb, 3, true));
     this.lines.geometry.dispose();
-    this.lines.geometry = geometry;
+    this.lines.geometry = lineGeometry(built, palette);
     this.changed();
   }
 
-  /**
-   * One box per segment: its frame is the segment, its up direction scaled by `height`, and the
-   * third side scaled by `depth`, all as long as the segment.
-   */
   private setBoxes(built: Built | null, palette: Color[], look: Look, thinnest: number) {
     if (this.boxes) {
       this.scene.remove(this.boxes);
@@ -150,40 +283,8 @@ export class Viewport {
       this.boxes = null;
     }
     if (!built || built.segments === 0) return;
-    const count = built.segments;
-    const mesh = new InstancedMesh(this.boxGeometry, this.boxMaterial, count);
-    mesh.frustumCulled = false;
-    const m = new Matrix4();
-    const e = m.elements;
-    const p = built.positions;
-    const u = built.ups;
-
-    const colors = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const x1 = p[i * 6], y1 = p[i * 6 + 1], z1 = p[i * 6 + 2];
-      const dx = p[i * 6 + 3] - x1, dy = p[i * 6 + 4] - y1, dz = p[i * 6 + 5] - z1;
-      const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      const ux = u[i * 3], uy = u[i * 3 + 1], uz = u[i * 3 + 2];
-      // Across the segment, in world units; the side vector below is as long as the segment.
-      const h = look.height > 0 ? Math.max(look.height * length, thinnest) : 0;
-      // A flat strip still needs a little depth, or its faces have no direction to be lit from.
-      const depth = (look.depth > 0 ? Math.max(look.depth * length, thinnest) : length * 0.002) / length;
-      // The side is the segment's direction crossed with up, as long as the segment.
-      const sx = dy * uz - dz * uy, sy = dz * ux - dx * uz, sz = dx * uy - dy * ux;
-      e[0] = dx; e[1] = dy; e[2] = dz; e[3] = 0;
-      e[4] = ux * h; e[5] = uy * h; e[6] = uz * h; e[7] = 0;
-      e[8] = sx * depth; e[9] = sy * depth; e[10] = sz * depth; e[11] = 0;
-      e[12] = x1; e[13] = y1; e[14] = z1; e[15] = 1;
-      mesh.setMatrixAt(i, m);
-      const c = palette[built.rules[i * 2]] ?? palette[0];
-      colors[i * 3] = c.r;
-      colors[i * 3 + 1] = c.g;
-      colors[i * 3 + 2] = c.b;
-    }
-    mesh.instanceColor = new InstancedBufferAttribute(colors, 3);
-    mesh.instanceMatrix.needsUpdate = true;
-    this.boxes = mesh;
-    this.scene.add(mesh);
+    this.boxes = boxMesh(built, palette, look, thinnest);
+    this.scene.add(this.boxes);
   }
 
   /** Shows the axes from the origin, a rule's own frame, or hides them. */

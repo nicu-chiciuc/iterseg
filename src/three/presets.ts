@@ -1,6 +1,6 @@
 import type { Doc } from "../model";
 import { PRESETS as FLAT } from "../presets";
-import { anchors, PALETTE, point, type Doc3, type Link3, type Node3, type Rule3, type Shape3 } from "./model";
+import { anchors, PALETTE, point, type Doc3, type Link3, type Look, type Node3, type Rule3, type Shape3 } from "./model";
 
 export type Preset3 = { name: string; source: string; doc: Doc3 };
 export type Section3 = { title: string; presets: Preset3[] };
@@ -22,7 +22,7 @@ const rule = (index: number, own: N[], list: L[], hidden = false): Rule3 => ({
 const line = (): Rule3 => ({ color: PALETTE[0], hidden: false, nodes: anchors(), links: [] });
 
 /** Boxes as thick as a seventh of their length show each segment's frame, and its twist. */
-const box = { kind: "box" as const, height: 0.14, depth: 0.14 };
+const box: Look = { kind: "box", height: 0.14, depth: 0.14, place: "center" };
 const base = { seed: 1, depth: 30, budget: 1_000_000, opacity: 0.85, background: "light" as const, look: box };
 
 /** A 2D preset in 3D: flat, and with every rule's links twisted by `twist` degrees. */
@@ -83,7 +83,140 @@ function tree(count: number, lean: number, at: number, reach: number, wobble = 0
   return rule(1, own, list);
 }
 
+/** The input cube: one segment along x, whose frame is the unit cube with y down and z away. */
+const unitCube = shape([[0, 0, 0], [1, 0, 0]], [[0, 1, 1]]);
+/** Cubes drawn whole, with the segment on their edge: each rule's frame shows as its cube. */
+const cubeLook: Look = { kind: "box", height: 1, depth: 1, place: "corner" };
+/** Squares: cubes with no depth. */
+const squareLook: Look = { kind: "box", height: 1, depth: 0, place: "corner" };
+
+type C = [x: number, y: number, z: number, size: number];
+
+/**
+ * A rule made of smaller cubes inside the unit cube, as in an iterated function system: each is
+ * its corner and its side. Its segment runs along x from that corner, so its frame is that cube.
+ */
+function cubes(index: number, list: C[], extra: L[] = []): Rule3 {
+  const own: N[] = [];
+  const all = () => [[0, 0, 0], [1, 0, 0], ...own];
+  const at = (x: number, y: number, z: number) => {
+    const i = all().findIndex(([a, b, c]) => Math.abs(a - x) < 1e-9 && Math.abs(b - y) < 1e-9 && Math.abs((c ?? 0) - z) < 1e-9);
+    if (i >= 0) return i;
+    own.push([x, y, z]);
+    return all().length - 1;
+  };
+  const list2: L[] = list.map(([x, y, z, s]) => [at(x, y, z), at(x + s, y, z), index]);
+  return rule(index, own, [...extra, ...list2]);
+}
+
+const thirds = [0, 1 / 3, 2 / 3];
+/** The 27 thirds of the cube, with how many of their coordinates are in the middle. */
+const third = (x: number, y: number, z: number): { c: C; middle: number } => ({ c: [x, y, z, 1 / 3], middle: [x, y, z].filter((v) => v === 1 / 3).length });
+const grid3 = thirds.flatMap((x) => thirds.flatMap((y) => thirds.map((z) => third(x, y, z))));
+const corner3 = (c: C) => c.slice(0, 3).every((v) => v !== 1 / 3);
+const ja = Math.SQRT2 - 1;
+const jb = ja * ja;
+const ends = [0, 1 - ja];
+const sides = [0, 1 - jb];
+
 export const SECTIONS3: Section3[] = [
+  {
+    title: "Cubes",
+    presets: [
+      {
+        name: "Menger sponge",
+        source: "Menger, 1926: 20 of 27 thirds",
+        doc: { ...base, depth: 4, look: cubeLook, start: unitCube, rules: [line(), cubes(1, grid3.filter((g) => g.middle < 2).map((g) => g.c))] },
+      },
+      {
+        name: "Jerusalem cube",
+        source: "Baird, 2011: corner cubes √2−1, edge cubes (√2−1)²",
+        doc: {
+          ...base,
+          depth: 5,
+          look: cubeLook,
+          start: unitCube,
+          rules: [
+            line(),
+            cubes(1, [
+              ...ends.flatMap((x) => ends.flatMap((y) => ends.map((z): C => [x, y, z, ja]))),
+              ...sides.flatMap((p) => sides.flatMap((q): C[] => [[ja, p, q, jb], [p, ja, q, jb], [p, q, ja, jb]])),
+            ]),
+          ],
+        },
+      },
+      {
+        name: "Mosely snowflake",
+        source: "Mosely: 19 of 27, without the corners",
+        doc: { ...base, depth: 4, look: cubeLook, start: unitCube, rules: [line(), cubes(1, grid3.filter((g) => !corner3(g.c)).map((g) => g.c))] },
+      },
+      {
+        name: "Sierpinski–Menger snowflake",
+        source: "The 8 corners and the centre",
+        doc: { ...base, depth: 5, look: cubeLook, start: unitCube, rules: [line(), cubes(1, grid3.filter((g) => corner3(g.c) || g.middle === 3).map((g) => g.c))] },
+      },
+      {
+        name: "Vicsek cube",
+        source: "Vicsek: the centre and the 6 faces",
+        doc: { ...base, depth: 5, look: cubeLook, start: unitCube, rules: [line(), cubes(1, grid3.filter((g) => g.middle >= 2).map((g) => g.c))] },
+      },
+      {
+        name: "Cantor dust",
+        source: "Cantor: the 8 corner thirds",
+        doc: { ...base, depth: 5, look: cubeLook, start: unitCube, rules: [line(), cubes(1, grid3.filter((g) => corner3(g.c)).map((g) => g.c))] },
+      },
+      {
+        name: "Cube tetrix",
+        source: "4 half cubes on alternate corners",
+        doc: {
+          ...base,
+          depth: 7,
+          look: cubeLook,
+          start: unitCube,
+          rules: [line(), cubes(1, [[0, 0, 0, 0.5], [0.5, 0.5, 0], [0.5, 0, 0.5], [0, 0.5, 0.5]].map(([x, y, z]): C => [x, y, z, 0.5]))],
+        },
+      },
+    ],
+  },
+  {
+    title: "Squares",
+    presets: [
+      {
+        name: "Sierpinski carpet",
+        source: "Sierpinski, 1916: 8 of 9 thirds",
+        doc: {
+          ...base,
+          depth: 5,
+          look: squareLook,
+          start: unitCube,
+          rules: [line(), cubes(1, thirds.flatMap((x) => thirds.map((y): C => [x, y, 0, 1 / 3])).filter(([x, y]) => !(x === 1 / 3 && y === 1 / 3)))],
+        },
+      },
+      {
+        name: "Vicsek fractal",
+        source: "Vicsek, 1983: the centre and 4 sides",
+        doc: {
+          ...base,
+          depth: 5,
+          look: squareLook,
+          start: unitCube,
+          rules: [line(), cubes(1, thirds.flatMap((x) => thirds.map((y): C => [x, y, 0, 1 / 3])).filter(([x, y]) => x === 1 / 3 || y === 1 / 3))],
+        },
+      },
+      {
+        name: "Pythagoras tree",
+        source: "Bosman, 1942",
+        // The square itself, then a square on each side of a right triangle on its top.
+        doc: {
+          ...base,
+          depth: 12,
+          look: squareLook,
+          start: shape([[1, 0, 0], [0, 0, 0]], [[0, 1, 1]]),
+          rules: [line(), rule(1, [[0, 1], [0.5, 1.5], [1, 1]], [[0, 1, 0], [2, 3, 1], [3, 4, 1]])],
+        },
+      },
+    ],
+  },
   {
     title: "Trees",
     presets: [
