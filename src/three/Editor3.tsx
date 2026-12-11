@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { linkUp } from "./engine";
-import { ANCHORS, shapeOf, withShape, type Doc3, type Focus, type Node3, type Shape3 } from "./model";
+import { ANCHORS, LINE, shapeOf, withShape, type Doc3, type Focus, type Node3, type Shape3 } from "./model";
 import { STEP, type Viewport } from "./viewport";
 
 export type Mode = "move" | "point" | "link";
@@ -30,7 +30,14 @@ const HIT = 18;
 
 type Drag =
   | { kind: "node"; index: number; pointer: number; moved: boolean; offset: [number, number, number]; through: [number, number, number] }
-  | { kind: "link"; from: number; pointer: number };
+  | { kind: "link"; from: number; pointer: number }
+  | { kind: "size"; side: "height" | "depth"; pointer: number; moved: boolean };
+
+const SIDES: ("height" | "depth")[] = ["height", "depth"];
+
+/** Where the Line's box handles sit, in its own frame: on the top face, and on the near side face. */
+const handleAt = (side: "height" | "depth", look: Doc3["look"]): [number, number, number] =>
+  side === "height" ? [0.5, -look.height / 2, 0] : [0.5, 0, -look.depth / 2];
 
 const snapTo = (v: number) => Math.round(v / STEP) * STEP;
 
@@ -46,6 +53,8 @@ export function Editor3(props: Props) {
   const [waiting, setWaiting] = createSignal<{ focus: Focus; index: number } | null>(null);
   const shape = createMemo(() => shapeOf(props.doc, props.focus));
   const isRule = () => props.focus !== "start";
+  /** The Line is drawn as it is: its ends stay, and only its box can change. */
+  const isLine = () => props.focus === LINE;
   const isAnchor = (i: number) => isRule() && i < ANCHORS;
   const source = () => {
     const w = waiting();
@@ -97,6 +106,7 @@ export function Editor3(props: Props) {
   function onNodeDown(event: PointerEvent, index: number) {
     if (event.button !== 0 && event.pointerType === "mouse") return;
     event.stopPropagation();
+    if (isLine()) return;
     props.onSelect({ kind: "node", index });
     const p = local(event);
     const n = shape().nodes[index];
@@ -121,9 +131,35 @@ export function Editor3(props: Props) {
     window.addEventListener("pointercancel", onUp);
   }
 
+  function onSizeDown(event: PointerEvent, side: "height" | "depth") {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    event.stopPropagation();
+    drag = { kind: "size", side, pointer: event.pointerId, moved: false };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  }
+
   function onMove(event: PointerEvent) {
     if (!drag || drag.pointer !== event.pointerId) return;
     const p = local(event);
+    if (drag.kind === "size") {
+      // The handle moves along its own axis only: the pointer's position is measured along the
+      // axis as it looks on screen.
+      const look = props.doc.look;
+      const origin = project({ x: 0.5, y: 0, z: 0 });
+      const axis: [number, number, number] = drag.side === "height" ? [0, -1, 0] : [0, 0, -1];
+      const unitEnd = project({ x: 0.5 + axis[0], y: axis[1], z: axis[2] });
+      const ax = unitEnd.x - origin.x;
+      const ay = unitEnd.y - origin.y;
+      const perUnit = ax * ax + ay * ay;
+      if (perUnit < 4) return;
+      const along = ((p.x - origin.x) * ax + (p.y - origin.y) * ay) / perUnit;
+      const size = Math.min(1, Math.max(0, Math.round(along * 2 * 100) / 100));
+      drag.moved = true;
+      props.onLive({ ...props.doc, look: { ...look, [drag.side]: size } });
+      return;
+    }
     if (drag.kind === "link") {
       const g = ghost();
       if (g) setGhost({ ...g, x2: p.x, y2: p.y });
@@ -152,7 +188,9 @@ export function Editor3(props: Props) {
     window.removeEventListener("pointercancel", onUp);
     const finished = drag;
     drag = null;
-    if (finished.kind === "node") {
+    if (finished.kind === "size") {
+      if (finished.moved) props.onEnd();
+    } else if (finished.kind === "node") {
       props.onDragAt(null);
       if (finished.moved) props.onEnd();
     } else {
@@ -195,7 +233,7 @@ export function Editor3(props: Props) {
       const d = down;
       down = null;
       if (!d || d.id !== e.pointerId || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return;
-      if (props.mode !== "point") {
+      if (props.mode !== "point" || isLine()) {
         setWaiting(null);
         props.onSelect(null);
         return;
@@ -251,6 +289,15 @@ export function Editor3(props: Props) {
     });
   });
 
+  const handles = createMemo(() => {
+    if (!isLine() || props.doc.look.kind !== "box") return [];
+    const look = props.doc.look;
+    return SIDES.map((side) => {
+      const [x, y, z] = handleAt(side, look);
+      return { side, at: project({ x, y, z }), base: project({ x: 0.5, y: 0, z: 0 }) };
+    });
+  });
+
   const baseline = createMemo(() => {
     if (!isRule()) return null;
     const [start, end] = shape().nodes;
@@ -271,6 +318,7 @@ export function Editor3(props: Props) {
       }}
       class="editor3"
       data-mode={props.mode}
+      data-focus={isRule() ? "rule" : "start"}
     >
       <Show when={baseline()}>
         {(line) => <line class="baseline3" x1={line().a.x} y1={line().a.y} x2={line().b.x} y2={line().b.y} />}
@@ -289,6 +337,18 @@ export function Editor3(props: Props) {
               <line class="tick" x1={l().m.x} y1={l().m.y} x2={l().tip.x} y2={l().tip.y} />
             </g>
           </Show>
+        )}
+      </For>
+      <For each={handles()}>
+        {(h) => (
+          <g class="size-handle" onPointerDown={(e) => onSizeDown(e, h.side)}>
+            <line class="size-stem" x1={h.base.x} y1={h.base.y} x2={h.at.x} y2={h.at.y} />
+            <circle class="hit" cx={h.at.x} cy={h.at.y} r={HIT} />
+            <circle class="dot" cx={h.at.x} cy={h.at.y} r={6} />
+            <text x={h.at.x + 12} y={h.at.y + 4}>
+              {h.side === "height" ? "Height" : "Depth"}
+            </text>
+          </g>
         )}
       </For>
       <Show when={ghost()}>{(g) => <line class="ghost" x1={g().x1} y1={g().y1} x2={g().x2} y2={g().y2} />}</Show>

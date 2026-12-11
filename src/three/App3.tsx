@@ -8,10 +8,11 @@ import { createEffect, createMemo, createSignal, For, onSettled, Show } from "so
 import { Icon, type IconName } from "../icons";
 import { Attribution } from "../Panels";
 import { Editor3, type Mode, type Selection, type Snap } from "./Editor3";
-import { build, type Built } from "./engine";
+import { build, extent, type Built } from "./engine";
 import {
   ANCHORS,
   BACKGROUNDS,
+  BOX_BUDGET,
   LINE,
   MAX_WOBBLE,
   newRule,
@@ -38,6 +39,16 @@ const NARROW = "(max-width: 760px)";
 const DRAFT = 100_000;
 
 const focusKey = (focus: Focus) => String(focus);
+/** How many segments a drawing may have: boxes cost more to draw than lines. */
+const budgetOf = (doc: Doc3) => (doc.look.kind === "box" ? Math.min(doc.budget, BOX_BUDGET) : doc.budget);
+/**
+ * Boxes as small as a pixel cannot be seen, so in a drawing of boxes a segment shorter than this
+ * part of the whole is drawn, not replaced. Lines stay visible however short, so they go on.
+ */
+const BOX_SMALLEST = 1 / 160;
+/** And a box is never thinner than this part of the whole, so a fine curve reads as a wire. */
+const BOX_THINNEST = 1 / 300;
+const smallestOf = (doc: Doc3, focus: Focus) => (doc.look.kind === "box" ? extent(doc, focus) * BOX_SMALLEST : 0);
 
 /** Looking straight along an axis: front shows the 2D view, x to the right and y down. */
 const VIEWS: { axis: Axis; label: string }[] = [
@@ -133,7 +144,9 @@ export function App3() {
     const result = build(d, f, 20_000);
     if (turn) {
       const box = result.box;
-      const deep = box ? box.max[2] - box.min[2] > 0.02 * Math.max(box.max[0] - box.min[0], box.max[1] - box.min[1]) : false;
+      // The Line is always seen from the side, so both handles of its box can be dragged.
+      const deep =
+        f === LINE || (box ? box.max[2] - box.min[2] > 0.02 * Math.max(box.max[0] - box.min[0], box.max[1] - box.min[1]) : false);
       const t = v.controls.target;
       // Front on for a flat drawing; otherwise from the front left, a little from above.
       const dir: [number, number, number] = deep ? [0.45, -0.38, -0.81] : [0, 0, -1];
@@ -223,9 +236,10 @@ export function App3() {
     ({ v, ready, doc, focus, draft }) => {
       if (!v || !ready) return;
       const t = performance.now();
-      const result = build(doc, focus, draft ? Math.min(DRAFT, doc.budget) : doc.budget);
+      const budget = budgetOf(doc);
+      const result = build(doc, focus, draft ? Math.min(DRAFT, budget) : budget, smallestOf(doc, focus));
       const ms = performance.now() - t;
-      v.setDrawing(result, doc.rules.map((r) => r.color));
+      v.setDrawing(result, doc.rules.map((r) => r.color), doc.look, extent(doc, focus) * BOX_THINNEST);
       v.setBackground(BACKGROUNDS[doc.background]);
       v.setOpacity(doc.opacity);
       setBuilt({ result, ms });
@@ -356,7 +370,8 @@ export function App3() {
     const b = built();
     if (!b) return "";
     const count = b.result.segments.toLocaleString("en");
-    const shallower = b.result.depth < doc().depth ? `, depth ${b.result.depth} of ${doc().depth} to stay under the segment limit` : "";
+    const limit = budgetOf(doc()) < doc().budget ? "the box limit" : "the segment limit";
+    const shallower = b.result.depth < doc().depth ? `, depth ${b.result.depth} of ${doc().depth} to stay under ${limit}` : "";
     return `${count} segments in ${Math.round(b.ms)} ms${shallower}`;
   });
 
@@ -481,11 +496,11 @@ export function App3() {
         </Button>
       </Show>
 
-      <Show when={focusedRule()}>
-        {(index) => (
+      <Show when={focusedRule() !== undefined ? { index: focusedRule() ?? LINE } : undefined}>
+        {(tag) => (
           <div class="focus-tag" style={{ left: `${narrow() ? 8 : area().x + 12}px`, top: `${TOOLBAR + 4}px` }}>
-            <span class="line-mark" style={{ "--swatch": doc().rules[index()]?.color }} />
-            Rule {ruleName(index())}
+            <span class="line-mark" style={{ "--swatch": doc().rules[tag().index]?.color }} />
+            {tag().index === LINE ? "Line" : `Rule ${ruleName(tag().index)}`}
             <button type="button" class="focus-back" onClick={() => changeFocus("start")}>
               Back to start
             </button>
@@ -499,7 +514,7 @@ export function App3() {
         selection={selection()}
         style={
           narrow()
-            ? { left: "8px", right: "8px", top: `${TOOLBAR + (focusedRule() ? 48 : 4)}px` }
+            ? { left: "8px", right: "8px", top: `${TOOLBAR + (focusedRule() !== undefined ? 48 : 4)}px` }
             : { left: `${area().x + 12}px`, bottom: "16px" }
         }
         onCommit={commit}

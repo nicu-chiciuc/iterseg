@@ -49,10 +49,16 @@ export function RulesPanel3(props: Rules3Props) {
                 <Show
                   when={index !== LINE}
                   fallback={
-                    <div class="rule rule-static">
-                      <span class="line-mark" style={{ "--swatch": rule().color }} />
+                    <button
+                      type="button"
+                      class="rule"
+                      aria-label="Line"
+                      aria-pressed={props.focus === LINE ? "true" : "false"}
+                      onClick={() => props.onFocus(LINE)}
+                    >
+                      <Thumb3 doc={props.thumbs} focus={LINE} />
                       <span class="rule-name">Line</span>
-                    </div>
+                    </button>
                   }
                 >
                   <button
@@ -157,6 +163,37 @@ export function SettingsPanel3(props: Settings3Props) {
           onChange={(opacity) => set({ opacity })}
           onCommit={props.onEnd}
         />
+        <Choice
+          label="Draw segments as"
+          value={props.doc.look.kind}
+          options={[
+            { value: "line", label: "Lines" },
+            { value: "box", label: "Boxes" },
+          ]}
+          onChange={(kind) => props.onCommit({ ...props.doc, look: { ...props.doc.look, kind } })}
+        />
+        <Show when={props.doc.look.kind === "box"}>
+          <Range
+            label="Box height"
+            value={props.doc.look.height}
+            min={0}
+            max={1}
+            step={0.01}
+            shown={`${Math.round(props.doc.look.height * 100)}% of length`}
+            onChange={(height) => set({ look: { ...props.doc.look, height } })}
+            onCommit={props.onEnd}
+          />
+          <Range
+            label="Box depth"
+            value={props.doc.look.depth}
+            min={0}
+            max={1}
+            step={0.01}
+            shown={`${Math.round(props.doc.look.depth * 100)}% of length`}
+            onChange={(depth) => set({ look: { ...props.doc.look, depth } })}
+            onCommit={props.onEnd}
+          />
+        </Show>
         <Choice
           label="Background"
           value={props.doc.background}

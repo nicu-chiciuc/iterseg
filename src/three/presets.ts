@@ -21,7 +21,9 @@ const rule = (index: number, own: N[], list: L[], hidden = false): Rule3 => ({
 });
 const line = (): Rule3 => ({ color: PALETTE[0], hidden: false, nodes: anchors(), links: [] });
 
-const base = { seed: 1, depth: 30, budget: 1_000_000, opacity: 0.85, background: "light" as const };
+/** Boxes as thick as a seventh of their length show each segment's frame, and its twist. */
+const box = { kind: "box" as const, height: 0.14, depth: 0.14 };
+const base = { seed: 1, depth: 30, budget: 1_000_000, opacity: 0.85, background: "light" as const, look: box };
 
 /** A 2D preset in 3D: flat, and with every rule's links twisted by `twist` degrees. */
 function lift(name: string, twist = 0, look: Partial<Doc3> = {}): Doc3 {

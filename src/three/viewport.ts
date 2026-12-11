@@ -1,8 +1,16 @@
 import {
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   Color,
+  DirectionalLight,
+  DoubleSide,
   Fog,
+  HemisphereLight,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  MeshLambertMaterial,
   LineBasicMaterial,
   LineSegments,
   PerspectiveCamera,
@@ -15,6 +23,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Box, Built } from "./engine";
+import type { Look } from "./model";
 
 export type Axis = "x" | "y" | "z";
 export type View = { target: [number, number, number]; position: [number, number, number] };
@@ -37,6 +46,10 @@ export class Viewport {
   private majorMaterial = new LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, fog: false, depthWrite: false });
   private major: LineSegments;
   private axes: LineSegments;
+  /** A unit box from x = 0 to 1, centred on the x axis, which each segment's frame stretches. */
+  private boxGeometry = new BoxGeometry(1, 1, 1).translate(0.5, 0, 0);
+  private boxMaterial = new MeshLambertMaterial({ side: DoubleSide, fog: true });
+  private boxes: InstancedMesh | null = null;
   private radius = 1;
   private frame = 0;
   /** Called after every camera change, so the page can move what it draws over the canvas. */
@@ -67,6 +80,13 @@ export class Viewport {
     axes.setAttribute("color", new BufferAttribute(new Float32Array([0.85, 0.2, 0.2, 0.85, 0.2, 0.2, 0.2, 0.65, 0.2, 0.2, 0.65, 0.2, 0.2, 0.35, 0.9, 0.2, 0.35, 0.9]), 3));
     this.axes = new LineSegments(axes, new LineBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.8 }));
     this.scene.add(this.axes);
+
+    // Soft light from above, and a light at the camera, so faces read from every side.
+    this.scene.add(new HemisphereLight(0xffffff, 0x8a8a8a, 1.6));
+    const headlight = new DirectionalLight(0xffffff, 1.4);
+    headlight.position.set(0.3, -0.6, -1);
+    this.camera.add(headlight);
+    this.scene.add(this.camera);
   }
 
   resize(width: number, height: number) {
@@ -95,9 +115,14 @@ export class Viewport {
     this.changed();
   }
 
-  /** Puts a drawing on screen, each segment in the colour of its rule. */
-  setDrawing(built: Built, colors: string[]) {
+  /**
+   * Puts a drawing on screen, each segment in the colour of its rule, as a line or a box. A box is
+   * never thinner than `thinnest`, so the smallest segments still show.
+   */
+  setDrawing(built: Built, colors: string[], look: Look, thinnest = 0) {
     const palette = colors.map((c) => new Color(c));
+    this.setBoxes(look.kind === "box" ? built : null, palette, look, thinnest);
+    this.lines.visible = look.kind === "line";
     const geometry = new BufferGeometry();
     const points = built.segments * 2;
     geometry.setAttribute("position", new BufferAttribute(built.positions.subarray(0, points * 3), 3));
@@ -112,6 +137,53 @@ export class Viewport {
     this.lines.geometry.dispose();
     this.lines.geometry = geometry;
     this.changed();
+  }
+
+  /**
+   * One box per segment: its frame is the segment, its up direction scaled by `height`, and the
+   * third side scaled by `depth`, all as long as the segment.
+   */
+  private setBoxes(built: Built | null, palette: Color[], look: Look, thinnest: number) {
+    if (this.boxes) {
+      this.scene.remove(this.boxes);
+      this.boxes.dispose();
+      this.boxes = null;
+    }
+    if (!built || built.segments === 0) return;
+    const count = built.segments;
+    const mesh = new InstancedMesh(this.boxGeometry, this.boxMaterial, count);
+    mesh.frustumCulled = false;
+    const m = new Matrix4();
+    const e = m.elements;
+    const p = built.positions;
+    const u = built.ups;
+
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const x1 = p[i * 6], y1 = p[i * 6 + 1], z1 = p[i * 6 + 2];
+      const dx = p[i * 6 + 3] - x1, dy = p[i * 6 + 4] - y1, dz = p[i * 6 + 5] - z1;
+      const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const ux = u[i * 3], uy = u[i * 3 + 1], uz = u[i * 3 + 2];
+      // Across the segment, in world units; the side vector below is as long as the segment.
+      const h = look.height > 0 ? Math.max(look.height * length, thinnest) : 0;
+      // A flat strip still needs a little depth, or its faces have no direction to be lit from.
+      const depth = (look.depth > 0 ? Math.max(look.depth * length, thinnest) : length * 0.002) / length;
+      // The side is the segment's direction crossed with up, as long as the segment.
+      const sx = dy * uz - dz * uy, sy = dz * ux - dx * uz, sz = dx * uy - dy * ux;
+      e[0] = dx; e[1] = dy; e[2] = dz; e[3] = 0;
+      e[4] = ux * h; e[5] = uy * h; e[6] = uz * h; e[7] = 0;
+      e[8] = sx * depth; e[9] = sy * depth; e[10] = sz * depth; e[11] = 0;
+      e[12] = x1; e[13] = y1; e[14] = z1; e[15] = 1;
+      mesh.setMatrixAt(i, m);
+      const c = palette[built.rules[i * 2]] ?? palette[0];
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+    }
+    mesh.instanceColor = new InstancedBufferAttribute(colors, 3);
+    mesh.instanceMatrix.needsUpdate = true;
+    this.boxes = mesh;
+    this.scene.add(mesh);
   }
 
   /** Shows the axes from the origin, a rule's own frame, or hides them. */

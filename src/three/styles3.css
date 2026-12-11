@@ -105,3 +105,50 @@
 .narrow .coordinate [data-slot="number-input-control"] {
   width: 48px;
 }
+
+/* On the start shape the drawing matters more than the links over it: they stay faint, and show
+   their up side only when picked. */
+.editor3[data-focus="start"] .link .stroke {
+  stroke-opacity: 0.35;
+  stroke-width: 1.5;
+}
+
+.editor3[data-focus="start"] .link:hover .stroke,
+.editor3[data-focus="start"] .link.selected .stroke {
+  stroke-opacity: 1;
+  stroke-width: 3;
+}
+
+.editor3[data-focus="start"] .link:not(.selected) .tick {
+  display: none;
+}
+
+/* The Line's box: a handle on its top face for height, and on its side face for depth. */
+.size-handle {
+  cursor: grab;
+}
+
+.size-handle .hit {
+  fill: transparent;
+}
+
+.size-handle .dot {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
+.size-handle .size-stem {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+
+.size-handle text {
+  fill: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3;
+}

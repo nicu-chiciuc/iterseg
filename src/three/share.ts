@@ -1,10 +1,10 @@
 import { ruleParam } from "../share";
-import { ANCHORS, anchors, LINE, MAX_DEPTH, MAX_WOBBLE, span, type Doc3, type Link3, type Node3, type Rule3, type Shape3 } from "./model";
+import { ANCHORS, anchors, LINE, LINE_LOOK, MAX_DEPTH, MAX_WOBBLE, span, type Doc3, type Link3, type Node3, type Rule3, type Shape3 } from "./model";
 import type { View } from "./viewport";
 
 // The 3D link, like the 2D one but with a z for each point:
 //
-//   /3d/?depth=30&budget=1000000&alpha=0.85&bg=light&seed=1
+//   /3d/?depth=30&budget=1000000&alpha=0.85&bg=light&seed=1&look=box,0.15,0.15
 //   &start=0,0.5,0;0,-0.5,0~0,1,1
 //   &line=a52a2a
 //   &a=008000~0.4,0,0;0.83,0.34,0~0,2,0;2,1,1;2,3,1t90
@@ -13,7 +13,7 @@ import type { View } from "./viewport";
 // A point is `x,y,z` or `x,y,z,wobble`. A link is `from,to,rule`, then `m` when it is mirrored and
 // `t` and degrees when it is twisted. A rule's start and end are left out when they sit at
 // (0, 0, 0) and (1, 0, 0); otherwise they come first, as `color~start;end~points~links`. `v` is the
-// view: the point the camera looks at, then the camera.
+// view: the point the camera looks at, then the camera. `look` is `line`, or `box,height,depth`.
 
 const num = (n: number) => String(Number(n.toFixed(5)));
 
@@ -29,6 +29,7 @@ export function encodeDoc3(doc: Doc3): string {
     ["alpha", num(doc.opacity)],
     ["bg", doc.background],
     ["seed", String(doc.seed)],
+    ["look", doc.look.kind === "line" ? "line" : `box,${num(doc.look.height)},${num(doc.look.depth)}`],
     ["start", `${pointsText(doc.start.nodes)}~${linksText(doc.start.links)}`],
   ];
   doc.rules.forEach((r, i) => {
@@ -116,12 +117,20 @@ export function decodeDoc3(params: URLSearchParams): Doc3 {
   });
   const bg = params.get("bg");
   if (bg !== "light" && bg !== "dark") fail("bg");
+  const lookText = params.get("look") ?? "";
+  const lookParts = lookText.split(",");
+  let look: Doc3["look"];
+  if (lookText === "line") look = { ...LINE_LOOK };
+  else if (lookParts[0] === "box" && lookParts.length === 3)
+    look = { kind: "box", height: number(lookParts[1], "look", 0, 4), depth: number(lookParts[2], "look", 0, 4) };
+  else fail("look");
   return {
     depth: number(params.get("depth"), "depth", 0, MAX_DEPTH),
     budget: number(params.get("budget"), "budget", 1000, 5_000_000),
     opacity: number(params.get("alpha"), "alpha", 0, 1),
     background: bg,
     seed: number(params.get("seed"), "seed", 0, 2 ** 32),
+    look,
     start: parseShape(params.get("start") ?? "", "start", count, []),
     rules,
   };

@@ -12,6 +12,8 @@ export type Built = {
   positions: Float32Array;
   /** The rule of each segment, once per point, so the two ends of a segment share its colour. */
   rules: Uint8Array;
+  /** The up direction of each segment, which turns a box or a plane drawn along it. */
+  ups: Float32Array;
   segments: number;
   /** The depth drawn: the doc's depth, or less to stay under the segment budget. */
   depth: number;
@@ -145,8 +147,26 @@ export function depthFor(doc: Doc3, focus: Focus, budget: number): number {
   return depth;
 }
 
-/** Draws a doc's focus to the depth that fits the budget. */
-export function build(doc: Doc3, focus: Focus, budget: number): Built {
+/** How big what a focus starts from is: the diagonal of its points' box. */
+export function extent(doc: Doc3, focus: Focus): number {
+  const nodes = focus === "start" ? doc.start.nodes : doc.rules[focus].nodes;
+  if (nodes.length === 0) return 1;
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (const n of nodes) {
+    [n.x, n.y, n.z].forEach((v, i) => {
+      min[i] = Math.min(min[i], v);
+      max[i] = Math.max(max[i], v);
+    });
+  }
+  return Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) || 1;
+}
+
+/**
+ * Draws a doc's focus to the depth that fits the budget. Segments shorter than `smallest` are
+ * drawn instead of replaced.
+ */
+export function build(doc: Doc3, focus: Focus, budget: number, smallest = 0): Built {
   const depth = depthFor(doc, focus, budget);
   const table = counts(doc, depth);
   const starts = roots(doc, focus);
@@ -154,6 +174,7 @@ export function build(doc: Doc3, focus: Focus, budget: number): Built {
   for (const r of starts) most += table[r.rule][depth];
   const positions = new Float32Array(Math.max(1, most) * 6);
   const ruleOf = new Uint8Array(Math.max(1, most) * 2);
+  const upOf = new Float32Array(Math.max(1, most) * 3);
   const units = doc.rules.map((r) => unitRule(r.nodes, r.links));
   const min: V = [Infinity, Infinity, Infinity];
   const max: V = [-Infinity, -Infinity, -Infinity];
@@ -208,7 +229,8 @@ export function build(doc: Doc3, focus: Focus, budget: number): Built {
     const hash = st[top + 12];
 
     const target = doc.rules[rule];
-    if (level === 0 || rule === LINE) {
+    const lx = x2 - x1, ly = y2 - y1, lz = z2 - z1;
+    if (level === 0 || rule === LINE || (smallest > 0 && lx * lx + ly * ly + lz * lz < smallest * smallest)) {
       if (!target.hidden) {
         const o = segments * 6;
         positions[o] = x1;
@@ -219,6 +241,9 @@ export function build(doc: Doc3, focus: Focus, budget: number): Built {
         positions[o + 5] = z2;
         ruleOf[segments * 2] = rule;
         ruleOf[segments * 2 + 1] = rule;
+        upOf[segments * 3] = ux;
+        upOf[segments * 3 + 1] = uy;
+        upOf[segments * 3 + 2] = uz;
         segments++;
         if (x1 < min[0]) min[0] = x1;
         if (y1 < min[1]) min[1] = y1;
@@ -308,6 +333,7 @@ export function build(doc: Doc3, focus: Focus, budget: number): Built {
   return {
     positions,
     rules: ruleOf,
+    ups: upOf,
     segments,
     depth,
     box: segments > 0 ? { min, max } : null,
