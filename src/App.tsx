@@ -8,12 +8,15 @@ import { Editor, type Mode, type Selection } from "./Editor";
 import { fit, measure } from "./engine";
 import { Icon, type IconName } from "./icons";
 import {
+  ANCHORS,
   LINE,
+  MAX_WOBBLE,
   newRule,
   removeNode,
   removeRule,
   ruleName,
   shapeOf,
+  span,
   withShape,
   type Camera,
   type Doc,
@@ -24,7 +27,6 @@ import { PRESETS, type Preset } from "./presets";
 import { Renderer, type RenderStatus } from "./renderer";
 import { decodeDoc, decodeView, encodeDoc, encodeView, hasDoc } from "./share";
 import type { Snap } from "./snap";
-import { MAX_WOBBLE } from "./model";
 
 const PANEL = 272;
 const TOOLBAR = 60;
@@ -264,7 +266,7 @@ export function App() {
     const sel = selection();
     if (!sel) return;
     if (sel.kind === "node") {
-      if (focus() !== "start" && sel.index < 2) return;
+      if (focus() !== "start" && sel.index < ANCHORS) return;
       updateShape((s) => removeNode(s, sel.index));
     } else {
       updateShape((s) => ({ ...s, links: s.links.filter((_, i) => i !== sel.index) }));
@@ -303,7 +305,9 @@ export function App() {
 
   const addRule = () => {
     const d = doc();
-    const next = { ...d, rules: [...d.rules, newRule(d)] };
+    // On a tall canvas a new rule stands upright, which suits trees and leaves room on each side.
+    const { width, height } = area();
+    const next = { ...d, rules: [...d.rules, newRule(d, height > width)] };
     commit(next);
     changeFocus(next.rules.length - 1, next);
   };
@@ -321,6 +325,9 @@ export function App() {
     live({ ...doc(), rules: doc().rules.map((r, i) => (i === index ? { ...r, color } : r)) });
   const toggleRule = (index: number) =>
     commit({ ...doc(), rules: doc().rules.map((r, i) => (i === index ? { ...r, hidden: !r.hidden } : r)) });
+
+  const wobbly = () => doc().rules.some((r) => r.nodes.some((n) => n.wobble > 0));
+  const newSeed = () => commit({ ...doc(), seed: Math.floor(Math.random() * 1_000_000) });
 
   const statusText = createMemo(() => {
     const s = status();
@@ -426,6 +433,7 @@ export function App() {
           {tool("undo", "Undo", undo, () => past().length === 0)}
           {tool("redo", "Redo", redo, () => future().length === 0)}
           {tool("fit", "Fit", () => setCamera(fitTo(focus())))}
+          <Show when={wobbly() && !narrow()}>{tool("shuffle", "New seed", newSeed)}</Show>
         </div>
         <Show when={!narrow()}>
           <Toggle class="icon-button" aria-label="Settings panel" title="Settings panel" pressed={rightOpen()} onPressedChange={setRightOpen}>
@@ -433,6 +441,12 @@ export function App() {
           </Toggle>
         </Show>
       </header>
+
+      <Show when={wobbly() && narrow()}>
+        <Button class="icon-button seed-float" aria-label="New seed" title="New seed" style={{ bottom: `${SHEET_PEEK + 8}px` }} onClick={newSeed}>
+          <Icon name="shuffle" />
+        </Button>
+      </Show>
 
       <Show when={focusedRule()}>
         {(index) => (
@@ -551,9 +565,11 @@ function SelectionBar(props: {
   const node = () => {
     const sel = props.selection;
     if (sel?.kind !== "node") return undefined;
-    if (props.focus !== "start" && sel.index < 2) return undefined;
+    // A rule's start has nothing to change here; its end can only wobble.
+    if (props.focus !== "start" && sel.index === 0) return undefined;
     return shape().nodes[sel.index];
   };
+  const anchor = () => props.focus !== "start" && props.selection?.kind === "node" && props.selection.index < ANCHORS;
   const editLink = (patch: (l: NonNullable<ReturnType<typeof link>>) => Partial<NonNullable<ReturnType<typeof link>>>) => {
     const sel = props.selection;
     if (sel?.kind !== "link") return;
@@ -605,7 +621,7 @@ function SelectionBar(props: {
           {(n) => (
             <div class="wobble-field">
               <span>Wobble</span>
-              <Slider value={n().wobble} min={0} max={MAX_WOBBLE} step={0.01} onValueChange={(v) => setWobble(typeof v === "number" ? v : v[0])} onValueCommit={() => props.onEnd()}>
+              <Slider value={n().wobble} min={0} max={MAX_WOBBLE * span(shape().nodes)} step={0.01} onValueChange={(v) => setWobble(typeof v === "number" ? v : v[0])} onValueCommit={() => props.onEnd()}>
                 <SliderControl>
                   <SliderTrack>
                     <SliderIndicator />
@@ -616,9 +632,11 @@ function SelectionBar(props: {
             </div>
           )}
         </Show>
-        <Button class="icon-button" aria-label="Delete" title="Delete" onClick={() => props.onDelete()}>
-          <Icon name="trash" />
-        </Button>
+        <Show when={!anchor()}>
+          <Button class="icon-button" aria-label="Delete" title="Delete" onClick={() => props.onDelete()}>
+            <Icon name="trash" />
+          </Button>
+        </Show>
       </div>
     </Show>
   );

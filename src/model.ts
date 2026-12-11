@@ -1,4 +1,4 @@
-/** A point of a shape. In a rule, (0, 0) and (1, 0) are the ends of the segment it replaces. */
+/** A point of a shape. In a rule, points 0 and 1 are the start and end of the segment it replaces. */
 export type Node = { x: number; y: number; wobble: number };
 
 /** A directed segment between two nodes, drawn again with the rule it names. */
@@ -21,13 +21,13 @@ export type Doc = {
   rules: Rule[];
 };
 
-/** What the canvas shows: the start shape, or one rule applied to the segment from (0, 0) to (1, 0). */
+/** What the canvas shows: the start shape, or one rule applied to the segment between its own ends. */
 export type Focus = "start" | number;
 
 export type Camera = { x: number; y: number; scale: number };
 
 export const LINE = 0;
-/** The farthest a point can wobble, in lengths of the segment it is part of. */
+/** The farthest a point can wobble, in lengths of the rule's segment, from its start to its end. */
 export const MAX_WOBBLE = 2;
 export const MAX_DEPTH = 200;
 export const ANCHORS = 2;
@@ -41,20 +41,45 @@ export function ruleName(index: number): string {
   return index === LINE ? "Line" : String.fromCharCode(64 + index);
 }
 
-export function anchors(): Node[] {
+/** A rule's start and end: across from (0, 0) to (1, 0), or upward from (0, 0) to (0, -1). */
+export function anchors(upright = false): Node[] {
   return [
     { x: 0, y: 0, wobble: 0 },
-    { x: 1, y: 0, wobble: 0 },
+    upright ? { x: 0, y: -1, wobble: 0 } : { x: 1, y: 0, wobble: 0 },
   ];
 }
 
-export function newRule(doc: Doc): Rule {
+export function newRule(doc: Doc, upright = false): Rule {
   return {
     color: PALETTE[doc.rules.length % PALETTE.length],
     hidden: false,
-    nodes: anchors(),
+    nodes: anchors(upright),
     links: [{ from: 0, to: 1, rule: LINE, mirror: false }],
   };
+}
+
+/** How far apart a rule's start and end are. */
+export function span(nodes: Node[]): number {
+  return Math.hypot(nodes[1].x - nodes[0].x, nodes[1].y - nodes[0].y);
+}
+
+/**
+ * A rule's points moved, turned and scaled so its start is at (0, 0) and its end at (1, 0), the
+ * form the drawing uses. Wobble scales with them.
+ */
+export function unitNodes(nodes: Node[]): Node[] {
+  const [a, b] = nodes;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const d = dx * dx + dy * dy;
+  // Ends on one spot have no direction; the editor never lets them meet.
+  if (d === 0) return nodes;
+  const length = Math.sqrt(d);
+  return nodes.map((n) => {
+    const x = n.x - a.x;
+    const y = n.y - a.y;
+    return { x: (x * dx + y * dy) / d, y: (y * dx - x * dy) / d, wobble: n.wobble / length };
+  });
 }
 
 export function shapeOf(doc: Doc, focus: Focus): Shape {
