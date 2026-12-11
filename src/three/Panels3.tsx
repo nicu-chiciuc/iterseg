@@ -1,0 +1,203 @@
+import { Button } from "@ui-sdk/solid/button";
+import { Toggle } from "@ui-sdk/solid/toggle";
+import { createEffect, For, Show } from "solid-js";
+import { Icon } from "../icons";
+import { Choice, Range, Swatch } from "../Panels";
+import { BUDGETS, LINE, MAX_DEPTH, ruleName, type Doc3, type Focus } from "./model";
+import { SECTIONS3, type Preset3 } from "./presets";
+import { drawThumb3 } from "./thumbs";
+
+export function Thumb3(props: { doc: Doc3; focus: Focus }) {
+  let canvas!: HTMLCanvasElement;
+  createEffect(
+    () => ({ doc: props.doc, focus: props.focus }),
+    ({ doc, focus }) => {
+      const id = requestAnimationFrame(() => drawThumb3(canvas, doc, focus));
+      return () => cancelAnimationFrame(id);
+    },
+  );
+  return <canvas ref={canvas} class="thumb" aria-hidden="true" />;
+}
+
+export type Rules3Props = {
+  doc: Doc3;
+  thumbs: Doc3;
+  focus: Focus;
+  onFocus: (focus: Focus) => void;
+  onAddRule: () => void;
+  onRemoveRule: (index: number) => void;
+  onToggleRule: (index: number) => void;
+  onColor: (index: number, color: string) => void;
+  onColorCommit: () => void;
+  onPreset: (preset: Preset3) => void;
+};
+
+export function RulesPanel3(props: Rules3Props) {
+  return (
+    <div class="panel-body">
+      <section class="section">
+        <ul class="rules">
+          <li class="rule-row">
+            <button type="button" class="rule" aria-pressed={props.focus === "start" ? "true" : "false"} onClick={() => props.onFocus("start")}>
+              <Thumb3 doc={props.thumbs} focus="start" />
+              <span class="rule-name">Start</span>
+            </button>
+          </li>
+          <For each={props.doc.rules} keyed={false}>
+            {(rule, index) => (
+              <li class="rule-row">
+                <Show
+                  when={index !== LINE}
+                  fallback={
+                    <div class="rule rule-static">
+                      <span class="line-mark" style={{ "--swatch": rule().color }} />
+                      <span class="rule-name">Line</span>
+                    </div>
+                  }
+                >
+                  <button
+                    type="button"
+                    class="rule"
+                    aria-label={`Rule ${ruleName(index)}`}
+                    aria-pressed={props.focus === index ? "true" : "false"}
+                    onClick={() => props.onFocus(index)}
+                  >
+                    <Thumb3 doc={props.thumbs} focus={index} />
+                    <span class="rule-name">{ruleName(index)}</span>
+                  </button>
+                </Show>
+                <div class="rule-tools">
+                  <Swatch
+                    color={rule().color}
+                    label={`${ruleName(index)} colour`}
+                    onChange={(color) => props.onColor(index, color)}
+                    onCommit={() => props.onColorCommit()}
+                  />
+                  <Toggle class="icon-button" aria-label={`Hide ${ruleName(index)}`} pressed={rule().hidden} onPressedChange={() => props.onToggleRule(index)}>
+                    <Icon name={rule().hidden ? "eyeOff" : "eye"} />
+                  </Toggle>
+                  <Show when={index !== LINE}>
+                    <Button class="icon-button" aria-label={`Delete ${ruleName(index)}`} onClick={() => props.onRemoveRule(index)}>
+                      <Icon name="trash" />
+                    </Button>
+                  </Show>
+                </div>
+              </li>
+            )}
+          </For>
+        </ul>
+        <Button class="wide" onClick={() => props.onAddRule()}>
+          <Icon name="plus" /> Add rule
+        </Button>
+      </section>
+      <For each={SECTIONS3}>
+        {(section) => (
+          <section class="section">
+            <h2 class="section-title">{section.title}</h2>
+            <div class="presets">
+              <For each={section.presets}>
+                {(preset) => (
+                  <button type="button" class="preset" title={preset.source || undefined} onClick={() => props.onPreset(preset)}>
+                    <Thumb3 doc={preset.doc} focus="start" />
+                    <span>{preset.name}</span>
+                  </button>
+                )}
+              </For>
+            </div>
+          </section>
+        )}
+      </For>
+    </div>
+  );
+}
+
+export type Settings3Props = {
+  doc: Doc3;
+  status: string;
+  spinning: boolean;
+  onSpin: (spinning: boolean) => void;
+  onLive: (doc: Doc3) => void;
+  onEnd: () => void;
+  onCommit: (doc: Doc3) => void;
+  onCopyLink: () => void;
+  onDownload: () => void;
+  copied: boolean;
+};
+
+const budgetLabel = (n: number) => (n >= 1_000_000 ? `${n / 1_000_000}M` : `${n / 1000}k`);
+
+export function SettingsPanel3(props: Settings3Props) {
+  const set = (patch: Partial<Doc3>) => props.onLive({ ...props.doc, ...patch });
+  return (
+    <div class="panel-body">
+      <section class="section">
+        <Range
+          label="Depth"
+          value={props.doc.depth}
+          min={0}
+          max={MAX_DEPTH}
+          step={1}
+          shown={String(props.doc.depth)}
+          onChange={(depth) => set({ depth: Math.round(depth) })}
+          onCommit={props.onEnd}
+        />
+        <Choice
+          label="Segments"
+          value={String(props.doc.budget)}
+          options={BUDGETS.map((b) => ({ value: String(b), label: budgetLabel(b) }))}
+          onChange={(v) => props.onCommit({ ...props.doc, budget: Number(v) })}
+        />
+        <Range
+          label="Opacity"
+          value={props.doc.opacity}
+          min={0.05}
+          max={1}
+          step={0.05}
+          shown={`${Math.round(props.doc.opacity * 100)}%`}
+          onChange={(opacity) => set({ opacity })}
+          onCommit={props.onEnd}
+        />
+        <Choice
+          label="Background"
+          value={props.doc.background}
+          options={[
+            { value: "dark", label: "Dark" },
+            { value: "light", label: "Light" },
+          ]}
+          onChange={(background) => props.onCommit({ ...props.doc, background })}
+        />
+        <Choice
+          label="Spin"
+          value={props.spinning ? "on" : "off"}
+          options={[
+            { value: "off", label: "Still" },
+            { value: "on", label: "Spinning" },
+          ]}
+          onChange={(v) => props.onSpin(v === "on")}
+        />
+        <Show when={props.doc.rules.some((r) => r.nodes.some((n) => n.wobble > 0))}>
+          <div class="range">
+            <div class="range-head">
+              <span>Seed</span>
+              <span class="range-value">{props.doc.seed}</span>
+            </div>
+            <Button class="wide" onClick={() => props.onCommit({ ...props.doc, seed: Math.floor(Math.random() * 1_000_000) })}>
+              <Icon name="shuffle" /> New seed
+            </Button>
+          </div>
+        </Show>
+      </section>
+      <section class="section">
+        <div class="actions">
+          <Button onClick={() => props.onCopyLink()}>
+            <Icon name="link" /> {props.copied ? "Copied" : "Copy link"}
+          </Button>
+          <Button onClick={() => props.onDownload()}>
+            <Icon name="download" /> PNG
+          </Button>
+        </div>
+        <p class="status">{props.status}</p>
+      </section>
+    </div>
+  );
+}

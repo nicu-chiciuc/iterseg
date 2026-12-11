@@ -660,6 +660,11 @@ button.rule:hover {
   color: var(--ui-foreground);
 }
 
+.other-links {
+  display: flex;
+  gap: 12px;
+}
+
 .samebase-attribution svg {
   display: inline-block;
   margin-right: 0.15em;

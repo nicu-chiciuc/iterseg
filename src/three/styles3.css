@@ -1,0 +1,107 @@
+/* The 3D page: the canvas sits between the panels, and the editor over it takes only points and links. */
+.stage3 {
+  position: fixed;
+  display: block;
+  touch-action: none;
+}
+
+.editor3-frame {
+  position: fixed;
+  pointer-events: none;
+  overflow: hidden;
+  --fg: rgb(255 255 255 / 0.92);
+  --bg: #0d0d0f;
+}
+
+.app[data-bg="light"] .editor3-frame {
+  --fg: rgb(20 20 24 / 0.9);
+  --bg: #f7f7f5;
+}
+
+.editor3 {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.editor3 .hit {
+  pointer-events: all;
+  touch-action: none;
+}
+
+.editor3[data-mode="link"] .node {
+  cursor: crosshair;
+}
+
+.editor3[data-mode="point"] .link {
+  cursor: copy;
+}
+
+.app3 .stage3 {
+  cursor: grab;
+}
+
+.app3 .stage3:active {
+  cursor: grabbing;
+}
+
+.link .tick {
+  stroke: var(--link);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.baseline3 {
+  stroke: var(--fg);
+  stroke-opacity: 0.35;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 5;
+}
+
+.views {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 10px;
+  background: var(--ui-background);
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-shadow);
+}
+
+.views-label {
+  color: var(--ui-muted-foreground);
+  margin-right: 2px;
+}
+
+.view-button[data-slot] {
+  padding: 0 10px;
+}
+
+.selection-bar3 {
+  max-width: min(760px, calc(100vw - 16px));
+}
+
+.coordinate[data-slot] {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+}
+
+.coordinate-label {
+  padding: 0 2px 0 6px;
+  font-weight: 600;
+  cursor: ew-resize;
+}
+
+.coordinate [data-slot="number-input-control"] {
+  width: 60px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.narrow .coordinate [data-slot="number-input-control"] {
+  width: 48px;
+}

@@ -16,6 +16,10 @@ down to a depth or until segments get shorter than a few pixels.
   (Koch, Cesàro, Lévy, Heighway, Peano, Gosper, McWorter, and the figures of *The Algorithmic
   Beauty of Plants*, chapter 1), which `src/lsystem.ts` turns into rules, and the examples of
   [the iterseg book](https://github.com/nicu-chiciuc/iterseg-book).
+- `src/three/` is the 3D version at `/3d/` (`3d/index.html`), drawn with three.js. Each segment
+  also carries an up direction, so a rule knows how to turn around it; links have a twist. A flat
+  rule draws what the 2D engine draws, segment for segment. Depth stops early to stay under a
+  segment budget, and the drawing is built once per change, so turning the view costs nothing.
 - `public/2014/` is the 2014 version in CoffeeScript, served as it was at `/2014/`.
 
 ```sh
