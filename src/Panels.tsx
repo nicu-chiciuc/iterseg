@@ -30,7 +30,7 @@ export function Thumb(props: { doc: Doc; focus: Focus }) {
   return <canvas ref={canvas} class="thumb" aria-hidden="true" />;
 }
 
-function Swatch(props: { color: string; label: string; onChange: (color: string) => void; onCommit: () => void }) {
+export function Swatch(props: { color: string; label: string; onChange: (color: string) => void; onCommit: () => void }) {
   return (
     <Popover>
       <PopoverTrigger class="swatch" aria-label={props.label} style={{ "--swatch": props.color }} />
@@ -157,7 +157,7 @@ export function RulesPanel(props: RulesProps) {
   );
 }
 
-function Range(props: {
+export function Range(props: {
   label: string;
   value: number;
   min: number;
@@ -197,7 +197,7 @@ function Range(props: {
   );
 }
 
-function Choice<T extends string>(props: {
+export function Choice<T extends string>(props: {
   label: string;
   value: T;
   options: { value: T; label: string }[];
@@ -330,7 +330,8 @@ export function SettingsPanel(props: SettingsProps) {
   );
 }
 
-export function Attribution() {
+/** The footer; `other` links to the other versions of the editor. */
+export function Attribution(props: { other?: { href: string; label: string }[] }) {
   return (
     <footer class="panel-foot">
       <a class="samebase-attribution" href="https://samebase.com" target="_blank" rel="noopener noreferrer">
@@ -344,9 +345,15 @@ export function Attribution() {
           </strong>
         </span>
       </a>
-      <a class="old-link" href="/2014/">
-        2014 version
-      </a>
+      <span class="other-links">
+        <For each={props.other ?? [{ href: "/3d/", label: "3D" }, { href: "/2014/", label: "2014 version" }]}>
+          {(link) => (
+            <a class="old-link" href={link.href}>
+              {link.label}
+            </a>
+          )}
+        </For>
+      </span>
     </footer>
   );
 }
