@@ -1,3 +1,4 @@
+import { DetailQueue, reach, type DetailView } from "./detail";
 import { LINE, type Doc3, type Focus, type Link3, type Node3 } from "./model";
 
 // The 3D drawing. A segment here is not enough to place a rule: the rule could still spin around
@@ -19,6 +20,9 @@ export type Built = {
   segments: number;
   /** The depth drawn: the doc's depth, or less to stay under the segment budget. */
   depth: number;
+  /** True if visible segments could still be subdivided at this pixel scale. */
+  limited?: boolean;
+  culled?: boolean;
   box: Box | null;
 };
 
@@ -188,12 +192,15 @@ export function extent(doc: Doc3, focus: Focus): number {
  * Draws a doc's focus to the depth that fits the budget. Segments shorter than `smallest` are
  * drawn instead of replaced.
  */
-export function build(doc: Doc3, focus: Focus, budget: number, smallest = 0): Built {
-  const depth = depthFor(doc, focus, budget);
-  const table = counts(doc, depth);
+export function build(doc: Doc3, focus: Focus, budget: number, smallest = 0, view?: DetailView): Built {
+  const depth = view ? doc.depth : depthFor(doc, focus, budget);
   const starts = roots(doc, focus);
-  let most = 0;
-  for (const r of starts) most += table[r.rule][depth];
+  let most = Math.max(budget, starts.length);
+  if (!view) {
+    const table = counts(doc, depth);
+    most = 0;
+    for (const r of starts) most += table[r.rule][depth];
+  }
   const positions = new Float32Array(Math.max(1, most) * 6);
   const ruleOf = new Uint8Array(Math.max(1, most) * 2);
   const upOf = new Float32Array(Math.max(1, most) * 3);
@@ -202,7 +209,9 @@ export function build(doc: Doc3, focus: Focus, budget: number, smallest = 0): Bu
   const min: V = [Infinity, Infinity, Infinity];
   const max: V = [-Infinity, -Infinity, -Infinity];
 
-  let stack = new Float64Array(FIELDS * 256);
+  const queue = view && new DetailQueue(view, reach(doc, units), most);
+  let deepest = 0, limited = false, expansions = 0;
+  let stack = new Float64Array(FIELDS * (queue ? most : 256));
   let top = 0;
   const push = (
     x1: number, y1: number, z1: number,
@@ -210,12 +219,19 @@ export function build(doc: Doc3, focus: Focus, budget: number, smallest = 0): Bu
     ux: number, uy: number, uz: number,
     rule: number, level: number, flip: number, hash: number,
   ) => {
-    if (top + FIELDS > stack.length) {
+    let t = top;
+    if (queue) {
+      const size = Math.hypot(x2-x1, y2-y1, z2-z1);
+      if (!size || !Number.isFinite(size)) return;
+      const slot = queue.insert((x1+x2)/2, (y1+y2)/2, (z1+z2)/2, size, rule, level);
+      if (slot < 0) return;
+      t = slot * FIELDS;
+    }
+    if (t + FIELDS > stack.length) {
       const grown = new Float64Array(stack.length * 2);
       grown.set(stack);
       stack = grown;
     }
-    const t = top;
     stack[t] = x1;
     stack[t + 1] = y1;
     stack[t + 2] = z1;
@@ -229,7 +245,7 @@ export function build(doc: Doc3, focus: Focus, budget: number, smallest = 0): Bu
     stack[t + 10] = level;
     stack[t + 11] = flip;
     stack[t + 12] = hash;
-    top = t + FIELDS;
+    if (!queue) top = t + FIELDS;
   };
 
   const seed = mix(doc.seed >>> 0, 0x1fe7);
@@ -240,8 +256,8 @@ export function build(doc: Doc3, focus: Focus, budget: number, smallest = 0): Bu
 
   let scratch = new Float64Array(64);
   let segments = 0;
-  while (top > 0) {
-    top -= FIELDS;
+  while (queue ? queue.count > 0 : top > 0) {
+    top = queue ? queue.take() * FIELDS : top - FIELDS;
     const st = stack;
     const x1 = st[top], y1 = st[top + 1], z1 = st[top + 2];
     const x2 = st[top + 3], y2 = st[top + 4], z2 = st[top + 5];
@@ -253,8 +269,17 @@ export function build(doc: Doc3, focus: Focus, budget: number, smallest = 0): Bu
 
     const target = doc.rules[rule];
     const lx = x2 - x1, ly = y2 - y1, lz = z2 - z1;
-    if (level === 0 || rule === LINE || (smallest > 0 && lx * lx + ly * ly + lz * lz < smallest * smallest)) {
+    let stop = level === 0 || rule === LINE || (smallest > 0 && lx * lx + ly * ly + lz * lz < smallest * smallest);
+    if (queue && !stop) {
+      if (!queue.shouldSplit(top / FIELDS)) stop = true;
+      // The work cap also bounds single-child chains and repeated culling.
+      else if (segments + queue.count + target.links.length > most || ++expansions > most * 2) {
+        limited = stop = true;
+      }
+    }
+    if (stop) {
       if (!target.hidden) {
+        deepest = Math.max(deepest, depth - level);
         const o = segments * 6;
         positions[o] = x1;
         positions[o + 1] = y1;
@@ -360,7 +385,9 @@ export function build(doc: Doc3, focus: Focus, budget: number, smallest = 0): Bu
     ups: upOf,
     flips: flipOf,
     segments,
-    depth,
+    depth: queue ? deepest : depth,
+    culled: queue?.culled,
+    limited: queue ? limited : undefined,
     box: segments > 0 ? { min, max } : null,
   };
 }

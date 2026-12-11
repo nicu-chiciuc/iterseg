@@ -119,7 +119,7 @@ const jb = ja * ja;
 const ends = [0, 1 - ja];
 const sides = [0, 1 - jb];
 
-export const SECTIONS3: Section3[] = [
+const sections: Section3[] = [
   {
     title: "Cubes",
     presets: [
@@ -269,6 +269,31 @@ export const SECTIONS3: Section3[] = [
       { name: "Plant f", source: "The Algorithmic Beauty of Plants, fig. 1.24f", doc: lift("Plant f") },
     ],
   },
+];
+
+// The same editable documents, with a surface finish and room to refine on zoom.
+function surface(name: string, color: string, roundness: number, depth: number, stem = color): Preset3 {
+  const preset = sections.flatMap(s => s.presets).find(p => p.name === name)!;
+  const doc = preset.doc;
+  return {
+    ...preset,
+    doc: {
+      ...doc, depth, opacity: 1, background: "dark", look: { ...doc.look, kind: "surface", roundness },
+      rules: doc.rules.map((r,i) => ({ ...r, color: i ? color : stem })),
+    },
+  };
+}
+const studies = [
+  surface("Windblown tree", "#63d7af", 1, 16, "#ce8c58"),
+  surface("Turned dragon", "#6faefb", 1, 24),
+  surface("Jerusalem cube", "#efb376", 0.19, 9),
+];
+export const SECTIONS3: Section3[] = [
+  { title: "Surfaces", presets: studies },
+  ...sections.map(section => ({
+    ...section,
+    presets: section.presets.filter(p => !studies.some(s => s.name === p.name)),
+  })),
 ];
 
 export const PRESETS3: Preset3[] = SECTIONS3.flatMap((s) => s.presets);

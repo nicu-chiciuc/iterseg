@@ -166,3 +166,8 @@
   stroke-dasharray: 4 4;
   stroke-opacity: 0.5;
 }
+
+.surface-hint {
+  margin: -4px 0 16px;
+  line-height: 1.45;
+}

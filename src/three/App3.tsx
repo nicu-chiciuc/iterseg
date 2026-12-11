@@ -8,6 +8,7 @@ import { createEffect, createMemo, createSignal, For, onSettled, Show } from "so
 import { Icon, type IconName } from "../icons";
 import { Attribution } from "../Panels";
 import { Editor3, type Mode, type Selection, type Snap } from "./Editor3";
+import type { Drawing, Request } from "./detail.worker";
 import { build, extent, type Built } from "./engine";
 import {
   ANCHORS,
@@ -69,7 +70,7 @@ export function App3() {
   const [viewport, setViewport] = createSignal<Viewport | null>(null);
   /** Counts camera changes, so what is drawn over the canvas follows the view. */
   const [version, setVersion] = createSignal(0);
-  const [built, setBuilt] = createSignal<{ result: Built; ms: number } | null>(null);
+  const [built, setBuilt] = createSignal<{ result: Built; ms: number; doc: Doc3 } | null>(null);
   const [dragAt, setDragAt] = createSignal<[number, number, number] | null>(null);
   const [spinning, setSpinning] = createSignal(false);
   const [notice, setNotice] = createSignal<string | null>(null);
@@ -142,7 +143,8 @@ export function App3() {
       const dir: [number, number, number] = deep ? [0.45, -0.38, -0.81] : [0, 0, -1];
       v.camera.position.set(t.x + dir[0], t.y + dir[1], t.z + dir[2]);
     }
-    v.fit(box);
+    const snug = d.look.kind === "surface" && d.look.place === "center" && f === "start";
+    v.fit(box, snug ? { result, look: d.look } : undefined);
   };
 
   function changeFocus(next: Focus, d: Doc3 = doc()) {
@@ -188,8 +190,8 @@ export function App3() {
     const viewText = params.get("v");
     const shared = viewText ? decodeView(viewText) : null;
     if (viewText && !shared) setNotice("The view in this link could not be read.");
+    fitTo("start", opened, true, v);
     if (shared) v.setView(shared);
-    else fitTo("start", opened, true, v);
     setReady(true);
 
     const onResize = () => setSize({ width: window.innerWidth, height: window.innerHeight });
@@ -220,19 +222,58 @@ export function App3() {
     },
   );
 
-  // Draw: the whole drawing, or a smaller one while something is being dragged.
+  // Reuse a complete drawing while moving. Fall back to the preview if the previous
+  // view culled branches. Refine only the latest camera and document after settling.
+  let worker: Worker | undefined;
+  let revision = 0;
+  onSettled(() => () => worker?.terminate());
   createEffect(
     () => ({ v: viewport(), ready: ready(), doc: doc(), focus: focus(), draft: dragging() }),
     ({ v, ready, doc, focus, draft }) => {
       if (!v || !ready) return;
       const t = performance.now();
       const budget = budgetOf(doc);
-      const result = build(doc, focus, draft ? Math.min(DRAFT, budget) : budget, smallestOf(doc, focus));
-      const ms = performance.now() - t;
-      v.setDrawing(result, doc.rules.map((r) => r.color), doc.look, extent(doc, focus) * BOX_THINNEST);
+      const surface = doc.look.kind === "surface";
+      const limit = surface ? Math.min(20_000, budget) : draft ? Math.min(DRAFT, budget) : budget;
+      const preview = build(doc, focus, limit, smallestOf(doc, focus));
+      const elapsed = performance.now() - t;
+      const colors = doc.rules.map((r) => r.color);
+      const draw = (result: Built, ms: number) => {
+        v.setDrawing(result, colors, doc.look, extent(doc, focus) * BOX_THINNEST);
+        setBuilt({ result, ms, doc });
+      };
       v.setBackground(BACKGROUNDS[doc.background]);
       v.setOpacity(doc.opacity);
-      setBuilt({ result, ms });
+      draw(preview, elapsed);
+      if (!surface || draft) return;
+      const refiner = worker ??= new Worker(new URL("./detail.worker.ts", import.meta.url), { type: "module" });
+      let timer = 0;
+      let cropped = false;
+      refiner.onmessage = ({ data }: MessageEvent<Drawing>) => {
+        if (data.id !== revision) return;
+        cropped = !!data.result.culled;
+        draw(data.result, data.ms);
+      };
+      refiner.onerror = () => setNotice("Fine detail is unavailable. Showing the full drawing at preview quality.");
+      const schedule = () => {
+        const id = ++revision;
+        if (cropped) {
+          draw(preview, elapsed);
+          cropped = false;
+        }
+        clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          refiner.postMessage({ doc, focus, budget, view: v.detailView(), id } satisfies Request);
+        }, 130);
+      };
+      v.onCamera = schedule;
+      schedule();
+      return () => {
+        revision++;
+        v.onCamera = () => {};
+        clearTimeout(timer);
+        refiner.onmessage = null;
+      };
     },
   );
 
@@ -360,8 +401,12 @@ export function App3() {
     const b = built();
     if (!b) return "";
     const count = b.result.segments.toLocaleString("en");
-    const limit = budgetOf(doc()) < doc().budget ? "the box limit" : "the segment limit";
-    const shallower = b.result.depth < doc().depth ? `, depth ${b.result.depth} of ${doc().depth} to stay under ${limit}` : "";
+    if (b.doc.look.kind === "surface") {
+      const detail = b.result.limited === undefined ? "Preview" : "Max depth " + b.result.depth + " of " + b.doc.depth;
+      return detail + " · " + count + " pieces" + (b.result.limited ? " · detail limit" : "");
+    }
+    const limit = budgetOf(b.doc) < b.doc.budget ? "the box limit" : "the segment limit";
+    const shallower = b.result.depth < b.doc.depth ? `, depth ${b.result.depth} of ${b.doc.depth} to stay under ${limit}` : "";
     return `${count} segments in ${Math.round(b.ms)} ms${shallower}`;
   });
 

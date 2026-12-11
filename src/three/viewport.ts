@@ -6,6 +6,7 @@ import {
   DirectionalLight,
   DoubleSide,
   Fog,
+  Frustum,
   HemisphereLight,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -22,6 +23,9 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { SurfaceShading } from "./shading";
+import { surfaceMesh } from "./surface";
+import type { DetailView } from "./detail";
 import type { Box, Built } from "./engine";
 import type { Look } from "./model";
 
@@ -56,6 +60,7 @@ export function boxMesh(built: Built, palette: Color[], look: Look, thinnest: nu
     const x1 = p[i * 6], y1 = p[i * 6 + 1], z1 = p[i * 6 + 2];
     const dx = p[i * 6 + 3] - x1, dy = p[i * 6 + 4] - y1, dz = p[i * 6 + 5] - z1;
     const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (!length) { mesh.setMatrixAt(i, m.makeScale(0, 0, 0)); continue; }
     const ux = u[i * 3], uy = u[i * 3 + 1], uz = u[i * 3 + 2];
     // Across the segment, in world units; the side vector below is as long as the segment.
     const h = (look.height > 0 ? Math.max(look.height * length, thinnest) : 0) * built.flips[i];
@@ -158,6 +163,7 @@ class ThumbRenderer {
     this.renderer.setSize(target.width, target.height, false);
     this.scene.background = new Color(background);
     const object =
+      look.kind === "surface" ? surfaceMesh(built, palette, look, 0.7 / target.height, 1) :
       look.kind === "box" && built.segments > 0
         ? boxMesh(built, palette, look, thinnest)
         : new LineSegments(lineGeometry(built, palette), new LineBasicMaterial({ vertexColors: true }));
@@ -182,7 +188,7 @@ class ThumbRenderer {
     ctx.drawImage(this.canvas, 0, 0, target.width, target.height);
     this.scene.remove(object);
     if (object instanceof InstancedMesh) object.dispose();
-    else object.geometry.dispose();
+    else { object.geometry.dispose(); object.material.dispose(); }
   }
 }
 
@@ -203,7 +209,11 @@ export class Viewport {
   private major: LineSegments;
   private axes: LineSegments;
   private boxes: InstancedMesh | null = null;
+  private shading?: SurfaceShading;
+  private useShading = false;
+  private surface: ReturnType<typeof surfaceMesh> | null = null;
   private radius = 1;
+  onCamera: () => void = () => {};
   private frame = 0;
   /** Called after every camera change, so the page can move what it draws over the canvas. */
   onChange: () => void = () => {};
@@ -215,9 +225,10 @@ export class Viewport {
     this.camera.up.set(0, -1, 0);
     this.camera.position.set(0, 0, -4);
     this.controls = new OrbitControls(this.camera, canvas);
+    canvas.addEventListener("dblclick", this.focusAt);
     this.controls.zoomToCursor = true;
     this.controls.screenSpacePanning = true;
-    this.controls.addEventListener("change", () => this.changed());
+    this.controls.addEventListener("change", () => { this.changed(); this.onCamera(); });
 
     this.lines = new LineSegments(new BufferGeometry(), this.material);
     this.lines.frustumCulled = false;
@@ -242,6 +253,7 @@ export class Viewport {
     this.camera.aspect = width / Math.max(1, height);
     this.camera.updateProjectionMatrix();
     this.changed();
+    this.onCamera();
   }
 
   setBackground(color: string) {
@@ -263,6 +275,43 @@ export class Viewport {
     this.changed();
   }
 
+  private focusAt = (event: MouseEvent) => {
+    if (!this.useShading || !this.shading || this.frame || this.controls.autoRotate) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width;
+    const y = 1 - (event.clientY - rect.top) / rect.height;
+    const depth = this.shading.depthAt(this.renderer, x, y);
+    if (depth <= 0 || depth >= 1) return;
+    const hit = new Vector3(x * 2 - 1, y * 2 - 1, depth * 2 - 1).unproject(this.camera);
+    const direction = this.camera.getWorldDirection(new Vector3());
+    const distance = hit.clone().sub(this.camera.position).dot(direction);
+    this.controls.target.copy(hit);
+    this.camera.position.copy(hit).addScaledVector(direction, -distance / 2.5);
+    this.controls.update();
+  };
+
+  detailView(): DetailView {
+    const c = this.camera;
+    c.updateMatrixWorld();
+    const clip = new Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+    const f = new Frustum().setFromProjectionMatrix(clip);
+    const e = c.matrixWorldInverse.elements;
+    return {
+      planes: f.planes.map(p => [...p.normal.toArray(), p.constant]),
+      depth: [-e[2], -e[6], -e[10], -e[14]],
+      focalPixels: Math.max(1, this.canvas.clientHeight) * c.projectionMatrix.elements[5] / 2,
+      minPixels: 4,
+    };
+  }
+
+  private clearSurface() {
+    if (!this.surface) return;
+    this.scene.remove(this.surface);
+    this.surface.geometry.dispose();
+    this.surface.material.dispose();
+    this.surface = null;
+  }
+
   /**
    * Puts a drawing on screen, each segment in the colour of its rule, as a line or a box. A box is
    * never thinner than `thinnest`, so the smallest segments still show.
@@ -272,7 +321,18 @@ export class Viewport {
     this.setBoxes(look.kind === "box" ? built : null, palette, look, thinnest);
     this.lines.visible = look.kind === "line";
     this.lines.geometry.dispose();
-    this.lines.geometry = lineGeometry(built, palette);
+    this.lines.geometry = this.lines.visible ? lineGeometry(built, palette) : new BufferGeometry();
+    this.clearSurface();
+    this.useShading = look.kind === "surface" && built.limited !== undefined;
+    if (look.kind !== "surface") {
+      this.shading?.dispose();
+      this.shading = undefined;
+    }
+    if (look.kind === "surface" && built.segments) {
+      const slope = 1.45 / Math.max(1, this.detailView().focalPixels);
+      this.surface = surfaceMesh(built, palette, look, slope, this.material.opacity);
+      this.scene.add(this.surface);
+    }
     this.changed();
   }
 
@@ -326,7 +386,7 @@ export class Viewport {
   }
 
   /** Points the camera at a box from its current side, near enough to show all of it. */
-  fit(box: Box | null) {
+  fit(box: Box | null, snug?: { result: Built; look: Look }) {
     const min = box?.min ?? [-1, -1, -1];
     const max = box?.max ?? [1, 1, 1];
     const center = new Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
@@ -335,10 +395,32 @@ export class Viewport {
     const fitHeight = radius / Math.sin(fov / 2);
     const fitWidth = radius / Math.sin(Math.atan(Math.tan(fov / 2) * this.camera.aspect));
     // Room around it, and for the toolbar over the top of the canvas.
-    const distance = Math.max(fitHeight, fitWidth) * 1.25;
+    let distance = Math.max(fitHeight, fitWidth) * 1.25;
     const direction = this.camera.position.clone().sub(this.controls.target);
     if (direction.lengthSq() === 0) direction.set(0, 0, -1);
     direction.normalize();
+    if (snug?.result.segments) {
+      // A sphere around a long, thin drawing leaves too much empty space. Fit both
+      // endpoints of each stroke to the view, allowing for the rounded caps.
+      const { result, look } = snug;
+      const right = new Vector3().crossVectors(this.camera.up, direction).normalize();
+      const up = new Vector3().crossVectors(direction, right);
+      const scaleY = 1.4 / Math.tan(fov / 2);
+      const scaleX = 1.18 / (this.camera.aspect * Math.tan(fov / 2));
+      const a = new Vector3(), b = new Vector3();
+      const padding = Math.hypot(look.height, look.depth) / 2;
+      distance = 1e-6;
+      for (let i = 0; i < result.segments; i++) {
+        a.fromArray(result.positions, 6*i).sub(center);
+        b.fromArray(result.positions, 6*i+3).sub(center);
+        const r = padding * a.distanceTo(b);
+        for (const p of [a,b]) {
+          const x = (Math.abs(p.dot(right)) + r) * scaleX;
+          const y = (Math.abs(p.dot(up)) + r) * scaleY;
+          distance = Math.max(distance, p.dot(direction) + r + Math.max(x, y));
+        }
+      }
+    }
     this.controls.target.copy(center);
     this.camera.position.copy(center).addScaledVector(direction, distance);
     this.radius = radius;
@@ -417,6 +499,12 @@ export class Viewport {
 
   changed() {
     // Fog fades the far side of the drawing, which shows its depth without lighting.
+    if (this.surface) {
+      const distance = this.camera.position.distanceTo(this.controls.target);
+      this.camera.near = Math.max(1e-8, distance / 1000);
+      this.camera.far = Math.max(distance * 5, this.radius * 5);
+      this.camera.updateProjectionMatrix();
+    }
     const fog = this.scene.fog;
     if (fog instanceof Fog) {
       const distance = this.camera.position.distanceTo(this.controls.target);
@@ -426,7 +514,10 @@ export class Viewport {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
-      this.renderer.render(this.scene, this.camera);
+      if (this.useShading) {
+        this.shading ??= new SurfaceShading();
+        this.shading.draw(this.renderer, this.scene, this.camera);
+      } else this.renderer.render(this.scene, this.camera);
       this.onChange();
     });
   }
@@ -450,6 +541,9 @@ export class Viewport {
   dispose() {
     cancelAnimationFrame(this.spin);
     cancelAnimationFrame(this.frame);
+    this.shading?.dispose();
+    this.clearSurface();
+    this.canvas.removeEventListener("dblclick", this.focusAt);
     this.controls.dispose();
     this.renderer.dispose();
   }

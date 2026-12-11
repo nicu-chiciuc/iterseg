@@ -14,23 +14,30 @@ import type { View } from "./viewport";
 // `t` and degrees when it is twisted. A rule's start and end are left out when they sit at
 // (0, 0, 0) and (1, 0, 0); otherwise they come first, as `color~start;end~points~links`. `v` is the
 // view: the point the camera looks at, then the camera. `look` is `line`, or `box,height,depth` for boxes around
-// each segment, or `cube,height,depth` for boxes with the segment on an edge.
+// each segment, or `cube,height,depth` for boxes with the segment on an edge. A fourth
+// value selects an adaptive surface and gives its roundness from 0 to 1.
 
 const num = (n: number) => String(Number(n.toFixed(5)));
 
-const pointsText = (nodes: Node3[]) =>
-  nodes.map((n) => [n.x, n.y, n.z, ...(n.wobble > 0 ? [n.wobble] : [])].map(num).join(",")).join(";");
+
 const linksText = (links: Link3[]) =>
   links.map((l) => `${l.from},${l.to},${l.rule}${l.mirror ? "m" : ""}${l.twist ? `t${num(l.twist)}` : ""}`).join(";");
 
 export function encodeDoc3(doc: Doc3): string {
+  // A small rounding error in a recursive transform is visible after zooming in.
+  const coordinate = doc.look.kind === "surface" ? String : num;
+  const pointsText = (nodes: Node3[]) =>
+    nodes.map((n) => [n.x, n.y, n.z, ...(n.wobble > 0 ? [n.wobble] : [])].map(coordinate).join(",")).join(";");
   const parts: [string, string][] = [
     ["depth", String(doc.depth)],
     ["budget", String(doc.budget)],
     ["alpha", num(doc.opacity)],
     ["bg", doc.background],
     ["seed", String(doc.seed)],
-    ["look", doc.look.kind === "line" ? "line" : `${doc.look.place === "corner" ? "cube" : "box"},${num(doc.look.height)},${num(doc.look.depth)}`],
+    ["look", doc.look.kind === "line" ? "line" : [
+      doc.look.place === "corner" ? "cube" : "box", num(doc.look.height), num(doc.look.depth),
+      ...(doc.look.kind === "surface" ? [num(doc.look.roundness ?? 1)] : []),
+    ].join(",")],
     ["start", `${pointsText(doc.start.nodes)}~${linksText(doc.start.links)}`],
   ];
   doc.rules.forEach((r, i) => {
@@ -122,9 +129,10 @@ export function decodeDoc3(params: URLSearchParams): Doc3 {
   const lookParts = lookText.split(",");
   let look: Doc3["look"];
   if (lookText === "line") look = { ...LINE_LOOK };
-  else if ((lookParts[0] === "box" || lookParts[0] === "cube") && lookParts.length === 3)
+  else if ((lookParts[0] === "box" || lookParts[0] === "cube") && (lookParts.length === 3 || lookParts.length === 4))
     look = {
-      kind: "box",
+      kind: lookParts.length === 4 ? "surface" : "box",
+      ...(lookParts.length === 4 ? { roundness: number(lookParts[3], "roundness", 0, 1) } : {}),
       place: lookParts[0] === "cube" ? "corner" : "center",
       height: number(lookParts[1], "look", 0, 4),
       depth: number(lookParts[2], "look", 0, 4),
@@ -143,7 +151,7 @@ export function decodeDoc3(params: URLSearchParams): Doc3 {
 }
 
 export function encodeView(view: View): string {
-  return [...view.target, ...view.position].map((n) => String(Number(n.toPrecision(6)))).join(",");
+  return [...view.target, ...view.position].map((n) => String(Number(n.toPrecision(12)))).join(",");
 }
 
 export function decodeView(text: string): View | null {

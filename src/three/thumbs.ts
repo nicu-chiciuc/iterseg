@@ -12,6 +12,6 @@ export function drawThumb3(canvas: HTMLCanvasElement, doc: Doc3, focus: Focus) {
     canvas.width = width;
     canvas.height = height;
   }
-  const built = build(doc, focus, Math.min(budgetOf(doc), doc.look.kind === "box" ? 6_000 : 12_000), smallestOf(doc, focus) * 2);
+  const built = build(doc, focus, Math.min(budgetOf(doc), doc.look.kind !== "line" ? 6_000 : 12_000), smallestOf(doc, focus) * 2);
   thumbRenderer().draw(canvas, built, doc.rules.map((r) => r.color), doc.look, extent(doc, focus) * BOX_THINNEST * 2, BACKGROUNDS[doc.background]);
 }

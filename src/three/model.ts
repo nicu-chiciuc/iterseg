@@ -20,7 +20,7 @@ export type Shape3 = { nodes: Node3[]; links: Link3[] };
  * segment through the middle of the box; `corner` puts it on an edge, so a box of height and depth
  * 1 is the frame's whole cube, with the segment's start at one corner.
  */
-export type Look = { kind: "line" | "box"; height: number; depth: number; place: "center" | "corner" };
+export type Look = { kind: "line" | "box" | "surface"; roundness?: number; height: number; depth: number; place: "center" | "corner" };
 
 export type Doc3 = {
   seed: number;

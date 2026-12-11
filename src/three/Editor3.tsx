@@ -305,7 +305,7 @@ export function Editor3(props: Props) {
   // rule, every link and the rule's own input box; on the start shape, only the picked link.
   const frames = createMemo(() => {
     const look = props.doc.look;
-    if (look.kind !== "box" || isLine()) return [];
+    if (look.kind === "line" || isLine()) return [];
     const { nodes: list, links } = shape();
     const low = look.place === "corner" ? 0 : -0.5;
     const outline = (a: Node3, x: [number, number, number], up: [number, number, number], flip: number) => {
@@ -348,7 +348,7 @@ export function Editor3(props: Props) {
   });
 
   const handles = createMemo(() => {
-    if (!isLine() || props.doc.look.kind !== "box") return [];
+    if (!isLine() || props.doc.look.kind === "line") return [];
     const look = props.doc.look;
     return SIDES.map((side) => {
       const [x, y, z] = handleAt(side, look);
@@ -405,7 +405,7 @@ export function Editor3(props: Props) {
             <circle class="hit" cx={h.at.x} cy={h.at.y} r={HIT} />
             <circle class="dot" cx={h.at.x} cy={h.at.y} r={6} />
             <text x={h.at.x + 12} y={h.at.y + 4}>
-              {h.side === "height" ? "Height" : "Depth"}
+              {h.side === "height" ? "Height" : "Thickness"}
             </text>
           </g>
         )}

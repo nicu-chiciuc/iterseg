@@ -5,6 +5,7 @@ import { Icon } from "../icons";
 import { Choice, Range, Swatch } from "../Panels";
 import { BUDGETS, LINE, MAX_DEPTH, ruleName, type Doc3, type Focus } from "./model";
 import { SECTIONS3, type Preset3 } from "./presets";
+import { SURFACE_BUDGET } from "./sizes";
 import { drawThumb3 } from "./thumbs";
 
 export function Thumb3(props: { doc: Doc3; focus: Focus }) {
@@ -148,9 +149,12 @@ export function SettingsPanel3(props: Settings3Props) {
           onCommit={props.onEnd}
         />
         <Choice
-          label="Segments"
-          value={String(props.doc.budget)}
-          options={BUDGETS.map((b) => ({ value: String(b), label: budgetLabel(b) }))}
+          label={props.doc.look.kind === "surface" ? "Detail limit" : "Segments"}
+          value={String(props.doc.look.kind === "surface" ? Math.min(props.doc.budget, BUDGETS[1]) : props.doc.budget)}
+          options={(props.doc.look.kind === "surface" ? BUDGETS.slice(0, 2) : BUDGETS).map((b) => ({
+            value: String(b),
+            label: budgetLabel(props.doc.look.kind === "surface" ? Math.min(b, SURFACE_BUDGET) : b),
+          }))}
           onChange={(v) => props.onCommit({ ...props.doc, budget: Number(v) })}
         />
         <Range
@@ -169,12 +173,26 @@ export function SettingsPanel3(props: Settings3Props) {
           options={[
             { value: "line", label: "Lines" },
             { value: "box", label: "Boxes" },
+            { value: "surface", label: "Surface" },
           ]}
           onChange={(kind) => props.onCommit({ ...props.doc, look: { ...props.doc.look, kind } })}
         />
-        <Show when={props.doc.look.kind === "box"}>
+        <Show when={props.doc.look.kind === "surface"}>
+          <Range
+            label="Roundness"
+            value={props.doc.look.roundness ?? 1}
+            min={0}
+            max={1}
+            step={0.01}
+            shown={Math.round((props.doc.look.roundness ?? 1) * 100) + "%"}
+            onChange={(roundness) => set({ look: { ...props.doc.look, roundness } })}
+            onCommit={props.onEnd}
+          />
+          <p class="status surface-hint">Zoom in for finer detail.{!props.spinning && " Double-click a surface to zoom to that spot."}</p>
+        </Show>
+        <Show when={props.doc.look.kind !== "line"}>
           <Choice
-            label="Box position"
+            label="Position"
             value={props.doc.look.place}
             options={[
               { value: "center", label: "Centred" },
@@ -183,7 +201,7 @@ export function SettingsPanel3(props: Settings3Props) {
             onChange={(place) => props.onCommit({ ...props.doc, look: { ...props.doc.look, place } })}
           />
           <Range
-            label="Box height"
+            label="Height"
             value={props.doc.look.height}
             min={0}
             max={1}
@@ -193,7 +211,7 @@ export function SettingsPanel3(props: Settings3Props) {
             onCommit={props.onEnd}
           />
           <Range
-            label="Box depth"
+            label="Thickness"
             value={props.doc.look.depth}
             min={0}
             max={1}
