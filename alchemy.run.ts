@@ -24,6 +24,7 @@ export default Alchemy.Stack(
     // serves what Vite writes to dist, including the 2014 version at /2014/.
     const site = yield* Cloudflare.Worker("Site", {
       name: stage === "prod" ? "iterseg" : `iterseg-${stage}`,
+      domain: stage === "prod" ? "iterseg.tsx.md" : undefined,
       assets: {
         directory: "./dist",
         notFoundHandling: "none",
