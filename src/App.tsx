@@ -72,7 +72,7 @@ export function App() {
   const PEEK: SnapPoint = `${SHEET_PEEK}px`;
   const [sheetSnap, setSheetSnap] = createSignal<SnapPoint>(PEEK);
   const [mode, setMode] = createSignal<Mode>("move");
-  const [snap, setSnap] = createSignal<Snap>("grid");
+  const [snap, setSnap] = createSignal<Snap>("off");
   // A viewer's own preference, so it lives in this browser, not in the link.
   const [gridAlways, setGridAlways] = createSignal(readGridAlways());
   const changeGridAlways = (always: boolean) => {
