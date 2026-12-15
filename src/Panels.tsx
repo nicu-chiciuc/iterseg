@@ -334,6 +334,9 @@ export function SettingsPanel(props: SettingsProps) {
 export function Attribution(props: { other?: { href: string; label: string }[] }) {
   return (
     <footer class="panel-foot">
+      <For each={props.other ?? [{ href: "/3d/", label: "3D editor" }, { href: "/2014/", label: "2014 version" }]}>
+        {(link) => <a href={link.href}>{link.label}</a>}
+      </For>
       <a class="samebase-attribution" href="https://samebase.com" target="_blank" rel="noopener noreferrer">
         <span>
           Managed with{" "}
@@ -345,15 +348,6 @@ export function Attribution(props: { other?: { href: string; label: string }[] }
           </strong>
         </span>
       </a>
-      <span class="other-links">
-        <For each={props.other ?? [{ href: "/3d/", label: "3D" }, { href: "/2014/", label: "2014 version" }]}>
-          {(link) => (
-            <a class="old-link" href={link.href}>
-              {link.label}
-            </a>
-          )}
-        </For>
-      </span>
     </footer>
   );
 }

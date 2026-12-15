@@ -633,36 +633,33 @@ button.rule:hover {
 .panel-foot {
   margin-top: auto;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 16px;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 16px 16px;
   border-top: 1px solid var(--ui-border);
-  font-size: 12px;
+  font-size: var(--ui-font-size);
   color: var(--ui-muted-foreground);
 }
 
 .panel-foot a {
   display: inline-flex;
-  min-height: 44px;
+  min-height: 32px;
   align-items: center;
   color: inherit;
   text-decoration: none;
 }
 
-.panel-foot a > span,
-.old-link {
-  border-bottom: 1px solid transparent;
-}
-
-.panel-foot a:hover > span,
-.old-link:hover {
+.panel-foot a:hover,
+.panel-foot a:focus-visible {
   color: var(--ui-foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.other-links {
-  display: flex;
-  gap: 12px;
+@media (any-pointer: coarse) {
+  .panel-foot a {
+    min-height: 44px;
+  }
 }
 
 .samebase-attribution svg {
