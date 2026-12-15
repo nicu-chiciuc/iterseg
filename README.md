@@ -50,7 +50,8 @@ pnpm dev
 ## Deployment
 
 GitHub Actions runs `.github/workflows/alchemy.yml`. Pushes to `master` deploy the
-existing `iterseg` Worker at https://iterseg.pfp.workers.dev. Pull requests from
+existing `iterseg` Worker at https://iterseg.tsx.md. Links to
+https://iterseg.pfp.workers.dev still work. Pull requests from
 this repository deploy `iterseg-pr-<number>` and get a comment with the preview
 URL. Closing the pull request deletes its preview Worker. Forks get no secrets
 and no preview.
